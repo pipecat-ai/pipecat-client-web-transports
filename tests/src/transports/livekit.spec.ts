@@ -804,6 +804,29 @@ describe("LiveKitTransport — characterization", () => {
       );
     });
 
+    test("a publish that fails after disconnect() aborted the connect isn't reported as a device error", async () => {
+      const { callbacks, spies } = buildSpyCallbacks();
+      wireTransport(transport, callbacks, { enableMic: true });
+      await transport.initDevices();
+      let rejectPublish!: (e: Error) => void;
+      roomOf(transport).localParticipant.publishTrack.mockReturnValueOnce(
+        new Promise((_resolve, reject) => (rejectPublish = reject))
+      );
+
+      const connecting = transport.connect({
+        url: "wss://lk.example",
+        token: "tok",
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await transport.disconnect();
+      rejectPublish(
+        new Error("publishing rejected as engine not connected within timeout")
+      );
+      await connecting;
+
+      expect(spies.onDeviceError).not.toHaveBeenCalled();
+    });
+
     test("_connect() without url/token throws TransportStartError and enters 'error'", async () => {
       const { callbacks, recorder } = buildSpyCallbacks();
       wireTransport(transport, callbacks);
