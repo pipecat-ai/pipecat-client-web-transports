@@ -113,3 +113,38 @@ describe("DailyTransport.enableCam — characterization", () => {
     expect(fakeDaily.setLocalVideo).toHaveBeenCalledWith(true);
   });
 });
+
+describe("DailyTransport pre-session enable — startCamera failure", () => {
+  let fakeDaily: FakeDailyCallObject;
+  let transport: InstanceType<typeof DailyTransport>;
+  let spies: ReturnType<typeof buildSpyCallbacks>["spies"];
+
+  beforeEach(() => {
+    fakeDaily = createFakeDailyCallObject();
+    currentFakeDaily = fakeDaily;
+    transport = new DailyTransport();
+    const built = buildSpyCallbacks();
+    spies = built.spies;
+    wireTransport(transport, built.callbacks);
+  });
+
+  test.each([
+    ["mic", "enableMic", "isMicEnabled"],
+    ["cam", "enableCam", "isCamEnabled"],
+  ] as const)(
+    "a rejected startCamera() turns the %s off and reports it, with no unhandled rejection",
+    async (device, enable, isEnabled) => {
+      fakeDaily.startCameraShouldThrow = new Error("daily-js failed to load");
+
+      transport[enable](true);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(transport[isEnabled]).toBe(false);
+      expect(spies.onDeviceError).toHaveBeenCalledTimes(1);
+      expect(spies.onDeviceError.mock.calls[0][0]).toMatchObject({
+        devices: [device],
+        type: "unknown",
+      });
+    }
+  );
+});
