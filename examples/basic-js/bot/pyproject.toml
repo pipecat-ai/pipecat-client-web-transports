@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Basic bot for exercising the Pipecat web transports"
 requires-python = ">=3.11"
 dependencies = [
-    "pipecat-ai[cartesia,daily,deepgram,livekit,moq,openai,runner,silero,webrtc,websocket]>=1.14.0",
+    "pipecat-ai[cartesia,daily,deepgram,livekit,moq,openai,runner,silero,webrtc,websocket]>=1.17.0",
 ]
 
 [dependency-groups]
