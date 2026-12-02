@@ -77,7 +77,6 @@ export class DailyMediaManager extends MediaManager {
     );
     this._daily.on("camera-error", this.handleDeviceError.bind(this));
     this._daily.on("local-audio-level", this._handleLocalAudioLevel.bind(this));
-    this._daily.on("loaded", this._handleLoaded.bind(this));
   }
 
   /**
@@ -90,10 +89,26 @@ export class DailyMediaManager extends MediaManager {
     );
   }
 
-  /** Resolves on daily-js's next "loaded" event. */
-  private _nextLoaded(): Promise<void> {
-    return new Promise((resolve) =>
-      this._daily.once("loaded", () => resolve())
+  /**
+   * Start local media with just this device, for a toggle made before
+   * anything has started it. daily-js reports a blocked device through
+   * camera-error; a rejection here is any other failure (such as daily-js
+   * failing to load), so the device goes off and the failure is reported.
+   */
+  private _startJust(device: "mic" | "cam"): void {
+    this._startCamera({ mic: device === "mic", cam: device === "cam" }).catch(
+      (e) => {
+        console.error("Failed to start the " + device, e);
+        if (device === "mic") this._micEnabled = false;
+        else this._camEnabled = false;
+        this._callbacks.onDeviceError?.(
+          new DeviceError(
+            [device],
+            "unknown",
+            e instanceof Error ? e.message : String(e)
+          )
+        );
+      }
     );
   }
 
@@ -102,11 +117,15 @@ export class DailyMediaManager extends MediaManager {
    * the bot-audio player ready.
    */
   private async _startCamera(on: { mic: boolean; cam: boolean }) {
-    const infos = await this._daily.startCamera({
-      startVideoOff: !on.cam,
-      startAudioOff: !on.mic,
-      dailyConfig: { useDevicePreferenceCookies: true },
-    });
+    const start = this._daily
+      .startCamera({
+        startVideoOff: !on.cam,
+        startAudioOff: !on.mic,
+        dailyConfig: { useDevicePreferenceCookies: true },
+      })
+      .finally(() => this._applyPreInitCache());
+    this._cameraStart = start;
+    const infos = await start;
     const { devices } = await this._daily.enumerateDevices();
     const cams = devices.filter((d) => d.kind === "videoinput");
     const mics = devices.filter((d) => d.kind === "audioinput");
@@ -128,22 +147,29 @@ export class DailyMediaManager extends MediaManager {
     await this._startPlayer();
   }
 
-  // setLocalAudio() / setLocalVideo() are ignored while daily-js is
-  // "loading", so a toggle made then is held here and applied on the
-  // "loaded" event. Only the last one counts.
-  private _whenLoaded: { mic?: boolean; cam?: boolean } = {};
+  // The startCamera() under way, for connect() to wait on.
+  private _cameraStart: Promise<unknown> | null = null;
 
-  private _handleLoaded() {
-    const { mic, cam } = this._whenLoaded;
-    this._whenLoaded = {};
-    if (mic !== undefined) {
-      this._micEnabled = mic;
-      this._setLocalAudio(mic);
-    }
-    if (cam !== undefined) {
-      this._camEnabled = cam;
-      this._daily.setLocalVideo(cam);
-    }
+  // A setLocalAudio() / setLocalVideo() made before daily-js's call machine
+  // has set up the session (while startCamera() is starting local media) is
+  // lost, so a toggle made then is cached here and applied once the start
+  // resolves. Only the last one counts.
+  private _preInitCache: { mic?: boolean; cam?: boolean } = {};
+
+  /** Whether daily-js's call machine has set up the session's state. */
+  private get _callMachineInitialized(): boolean {
+    // Not public: set on call-machine-initialized, reset on leave().
+    return !!(this._daily as unknown as { _callMachineInitialized?: boolean })
+      ._callMachineInitialized;
+  }
+
+  private _applyPreInitCache() {
+    const { mic, cam } = this._preInitCache;
+    this._preInitCache = {};
+    // The start failed, so there's nothing to apply them to.
+    if (!this._callMachineInitialized) return;
+    if (mic !== undefined) this._setLocalAudio(mic);
+    if (cam !== undefined) this._daily.setLocalVideo(cam);
   }
 
   async initialize(): Promise<void> {
@@ -202,10 +228,13 @@ export class DailyMediaManager extends MediaManager {
     // the flags if nothing changed them, otherwise whatever enableMic() /
     // enableCam() or disconnect() left. (PipecatClient initializes the
     // devices first when it wants the flags applied.)
-    if (this._daily.meetingState() === "loading") {
-      await this._nextLoaded();
-    } else if (this._needsStartCamera) {
+    if (this._needsStartCamera) {
       await this._startCamera({ mic: this._micEnabled, cam: this._camEnabled });
+    } else if (!this._callMachineInitialized) {
+      // A startCamera() is under way.
+      await this._cameraStart?.catch(() => {});
+      // disconnect() ran while waiting on the start.
+      if (!this._connected) return;
     }
 
     await this._startPlayer();
@@ -227,7 +256,7 @@ export class DailyMediaManager extends MediaManager {
     this._remoteAudioLevelInterval = null;
     this._playerStarted = null;
     this._connected = false;
-    this._whenLoaded = {};
+    this._preInitCache = {};
     await this._daily.leave();
     // leave() turns the devices off without track-stopped events.
     this._micEnabled = false;
@@ -326,15 +355,15 @@ export class DailyMediaManager extends MediaManager {
 
   async enableMic(enable: boolean): Promise<void> {
     this._micEnabled = enable;
-    if (this._daily.meetingState() === "loading") {
-      this._whenLoaded.mic = enable;
-    } else if (!this._needsStartCamera) {
-      this._setLocalAudio(enable);
-    } else {
+    if (this._needsStartCamera) {
       // Nothing has started local media yet, so the cam is off too. Turning
       // the mic on starts local media with just the mic.
       this._camEnabled = false;
-      if (enable) void this._startCamera({ mic: true, cam: false });
+      if (enable) this._startJust("mic");
+    } else if (!this._callMachineInitialized) {
+      this._preInitCache.mic = enable;
+    } else {
+      this._setLocalAudio(enable);
     }
   }
 
@@ -354,13 +383,13 @@ export class DailyMediaManager extends MediaManager {
   }
   enableCam(enable: boolean): void {
     this._camEnabled = enable;
-    if (this._daily.meetingState() === "loading") {
-      this._whenLoaded.cam = enable;
-    } else if (!this._needsStartCamera) {
-      this._daily.setLocalVideo(enable);
-    } else {
+    if (this._needsStartCamera) {
       this._micEnabled = false;
-      if (enable) void this._startCamera({ mic: false, cam: true });
+      if (enable) this._startJust("cam");
+    } else if (!this._callMachineInitialized) {
+      this._preInitCache.cam = enable;
+    } else {
+      this._daily.setLocalVideo(enable);
     }
   }
   enableScreenShare(enable: boolean): void {

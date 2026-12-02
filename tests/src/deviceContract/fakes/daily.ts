@@ -18,11 +18,18 @@
  *   nothing and just returns the devices.
  * - join() starts local media the same way if it isn't running. If it is
  *   (startCamera() ran first), join() leaves the devices as they are.
- * - The "loaded" event fires when loading finishes (startCamera(), or join()
- *   straight from "new"), with the devices already on.
+ * - The "loaded" event fires when daily-js's bundle has loaded: after a
+ *   tick the first time, and synchronously, inside startCamera() / join(),
+ *   once it's loaded (any later session). The start itself (the devices
+ *   going on as startAudioOff / startVideoOff say) is applied a tick after
+ *   that, and only then do startCamera() / join() go on.
  * - setLocalAudio() / setLocalVideo() do nothing until "loaded": before local
  *   media starts, while it's loading, and after leave(). From then on they
- *   turn the device on or off, asynchronously.
+ *   turn the device on or off, asynchronously, in order with the start: one
+ *   made after "loaded" but before the start is applied is overridden by
+ *   it, as in daily-js, where it reaches the call machine first.
+ * - _callMachineInitialized (daily-js's private flag) goes true when the
+ *   start is applied and back to false on leave().
  * - Turning on a blocked device fails with a camera-error event
  *   (type "permissions") and leaves it off; turning it on again retries.
  * - The local participant exists only during a media session.
@@ -52,6 +59,9 @@ export class FakeDailyCall {
     | "left-meeting"
     | "error" = "new";
   private _loaded: Promise<void> | null = null;
+  // daily-js keeps its bundle loaded across leave().
+  private _bundleLoaded = false;
+  _callMachineInitialized = false;
   private _on: Record<DeviceKind, boolean> = { mic: false, cam: false };
   private _tracks: Record<DeviceKind, MediaStreamTrack | undefined> = {
     mic: undefined,
@@ -134,6 +144,7 @@ export class FakeDailyCall {
     await tick();
     this._meetingState = "left-meeting";
     this._loaded = null;
+    this._callMachineInitialized = false;
     this._setDevice("mic", false, { silent: true });
     this._setDevice("cam", false, { silent: true });
     // daily-js fires left-meeting on every leave(), joined or not.
@@ -166,17 +177,31 @@ export class FakeDailyCall {
     return this._on.cam;
   }
 
-  /** Start loading local media; it's on from the next tick. */
+  /** Start local media: "loaded", then the start a tick later. */
   private _startMedia(opts: Record<string, unknown>) {
     this._meetingState = "loading";
-    const loaded: Promise<void> = tick().then(() => {
-      if (this._loaded !== loaded) return; // left meanwhile
+    const markLoaded = () => {
       this._meetingState = "loaded";
-      if (!opts.startAudioOff) this._turn("mic", true);
-      if (!opts.startVideoOff) this._turn("cam", true);
+      this._bundleLoaded = true;
       this._emit("loaded");
-    });
-    this._loaded = loaded;
+    };
+    const bundleLoaded = this._bundleLoaded;
+    const started: Promise<void> = (
+      bundleLoaded
+        ? Promise.resolve()
+        : tick().then(() => {
+            if (this._loaded === started) markLoaded();
+          })
+    )
+      .then(tick)
+      .then(() => {
+        if (this._loaded !== started) return; // left meanwhile
+        this._callMachineInitialized = true;
+        if (!opts.startAudioOff) this._turn("mic", true);
+        if (!opts.startVideoOff) this._turn("cam", true);
+      });
+    this._loaded = started;
+    if (bundleLoaded) markLoaded();
   }
 
   /** Turn a device on or off, failing to turn on a blocked one. */

@@ -26,6 +26,9 @@ export interface FakeDailyCallObject {
   localAudio: Mock;
   localVideo: Mock;
   meetingState: Mock;
+  // daily-js's private flag: true once its call machine has set up the
+  // session (after startCamera() / join()), false again after leave().
+  readonly _callMachineInitialized: boolean;
   setJoined: (joined: boolean) => void;
   startCameraCallCount: number;
   startCameraShouldThrow?: Error;
@@ -77,6 +80,9 @@ export function createFakeDailyCallObject(): FakeDailyCallObject {
     }),
     localAudio: vi.fn(() => audioOn),
     localVideo: vi.fn(() => videoOn),
+    get _callMachineInitialized() {
+      return started || joined;
+    },
     setJoined: (next: boolean) => {
       joined = next;
     },
