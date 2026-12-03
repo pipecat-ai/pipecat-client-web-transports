@@ -1332,6 +1332,9 @@ export class MoqTransport extends Transport {
   }
 
   enableCam(_enable: boolean): void {
+    // There's no cam, but the call still counts as a device call: made
+    // before anything has started the mic, it leaves the mic off.
+    if (!this._microphone.peek()) this._micEnabled.set(false);
     throw new UnsupportedFeatureError(
       "enableCam",
       "moqTransport",

@@ -1131,6 +1131,9 @@ export class SmallWebRTCTransport extends Transport {
   }
   enableCam(enable: boolean): void {
     if (this.mediaManager.mediaSupport.cam === false) {
+      // The cam stays off, but the call still counts as a device call: made
+      // before anything has started the mic, it leaves the mic off.
+      this.mediaManager.enableCam(false);
       throw new UnsupportedFeatureError(
         "enableCam",
         "mediaManager",
