@@ -374,6 +374,9 @@ export class WebSocketTransport extends Transport {
 
   enableCam(enable: boolean) {
     logger.warn("enableCam not implemented for WebSocketTransport");
+    // The cam stays off, but the call still counts as a device call: made
+    // before anything has started the mic, it leaves the mic off.
+    this._mediaManager.enableCam(false);
     throw new UnsupportedFeatureError(
       "enableCam",
       "webSocketTransport",

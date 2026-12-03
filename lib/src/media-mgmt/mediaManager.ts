@@ -263,6 +263,11 @@ export class WavMediaManager extends MediaManager {
     }
   }
   enableCam(enable: boolean): void {
+    // There's no cam, but as in the other media managers, a device call made
+    // before anything has started the mic leaves it off.
+    if (this._wavRecorder.getStatus() === "ended" && !this._micStarted) {
+      this._micEnabled = false;
+    }
     // TODO: Video not supported yet
     console.warn("WavMediaManager does not support video input.");
   }
