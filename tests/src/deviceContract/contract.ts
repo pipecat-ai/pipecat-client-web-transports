@@ -1087,6 +1087,17 @@ export function describeDeviceContract(harness: DeviceHarness): void {
         expect(reported(c)).toEqual({ mic: true, cam: harness.supportsCam });
       });
 
+      test("enableCam(false) alone before connect(): the flagged-on mic stays off, and reports off", async () => {
+        // Where the transport can't capture a cam it throws, but the call
+        // still switches connect() to as-is, so nothing turns the mic on.
+        const c = makeClient({ mic: true, cam: false });
+        await enable(c, "cam", false);
+        await connect(c);
+
+        expect(devices()).toEqual({ mic: false, cam: false });
+        expect(reported(c)).toEqual({ mic: false, cam: false });
+      });
+
       test("before anything, with enableMic: false, the mic reports off", async () => {
         const c = makeClient({ mic: false, cam: false });
         await settle();
