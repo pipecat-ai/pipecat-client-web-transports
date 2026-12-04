@@ -343,15 +343,85 @@ export class DailyTransport extends Transport {
     return this._selectedSpeaker;
   }
 
+  /**
+   * Whether startCamera() (or join()) has yet to run for this call, so
+   * setLocalAudio() / setLocalVideo() would do nothing.
+   */
+  private get _needsStartCamera(): boolean {
+    return ["new", "left-meeting", "error"].includes(this._daily.meetingState());
+  }
+
+  /**
+   * Start local media with just this device, for a toggle made before
+   * anything has started it. daily-js reports a blocked device through
+   * camera-error; a rejection here is any other failure (such as daily-js
+   * failing to load), so the device goes off and the failure is reported.
+   */
+  private _startJust(device: "mic" | "cam"): void {
+    this._startCamera({ mic: device === "mic", cam: device === "cam" }).catch(
+      (e) => {
+        logger.error(`[Daily Transport] Failed to start the ${device}`, e);
+        if (device === "mic") this._micEnabled = false;
+        else this._camEnabled = false;
+        this._callbacks.onDeviceError?.(
+          new DeviceError(
+            [device],
+            "unknown",
+            e instanceof Error ? e.message : String(e)
+          )
+        );
+      }
+    );
+  }
+
+  /**
+   * Start local media with just the given devices on, for an enableMic() /
+   * enableCam() that comes before anything else started it. The flags in
+   * _dailyFactoryOptions, which initDevices() uses, stay as they are.
+   */
+  private async _startCamera(on: { mic: boolean; cam: boolean }) {
+    const infos = await this._daily
+      .startCamera({
+        ...this._dailyFactoryOptions,
+        startAudioOff: !on.mic,
+        startVideoOff: !on.cam,
+      })
+      .finally(() => this._applyPreInitCache());
+    await this._reportDevices(infos);
+  }
+
+  // A setLocalAudio() / setLocalVideo() made before daily-js's call machine
+  // has set up the session (while a startCamera() or join() is starting
+  // local media) is lost, so a toggle made then is cached here and applied
+  // once the start resolves. Only the last one counts.
+  private _preInitCache: { mic?: boolean; cam?: boolean } = {};
+
+  /** Whether daily-js's call machine has set up the session's state. */
+  private get _callMachineInitialized(): boolean {
+    // Not public: set on call-machine-initialized, reset on leave().
+    return !!(this._daily as unknown as { _callMachineInitialized?: boolean })
+      ._callMachineInitialized;
+  }
+
+  private _applyPreInitCache() {
+    const { mic, cam } = this._preInitCache;
+    this._preInitCache = {};
+    // The start failed, so there's nothing to apply them to.
+    if (!this._callMachineInitialized) return;
+    if (mic !== undefined) this._daily.setLocalAudio(mic);
+    if (cam !== undefined) this._daily.setLocalVideo(cam);
+  }
+
   enableMic(enable: boolean) {
-    // Persist the caller's preference so a subsequent connect() picks it
-    // up via initDevices()'s startCamera({ startAudioOff }) call. Without
-    // this, pre-session toggles were silently lost. Apply live only when
-    // joined — pre-session, daily-js can't act on the request because the
-    // call object isn't part of a meeting yet.
-    this._dailyFactoryOptions.startAudioOff = !enable;
     this._micEnabled = enable;
-    if (this._daily.participants()?.local) {
+    if (this._needsStartCamera) {
+      // Nothing has started local media yet, so the cam is off too. Turning
+      // the mic on starts local media with just the mic.
+      this._camEnabled = false;
+      if (enable) this._startJust("mic");
+    } else if (!this._callMachineInitialized) {
+      this._preInitCache.mic = enable;
+    } else {
       this._daily.setLocalAudio(enable);
     }
   }
@@ -361,9 +431,13 @@ export class DailyTransport extends Transport {
   }
 
   enableCam(enable: boolean) {
-    this._dailyFactoryOptions.startVideoOff = !enable;
     this._camEnabled = enable;
-    if (this._daily.participants()?.local) {
+    if (this._needsStartCamera) {
+      this._micEnabled = false;
+      if (enable) this._startJust("cam");
+    } else if (!this._callMachineInitialized) {
+      this._preInitCache.cam = enable;
+    } else {
       this._daily.setLocalVideo(enable);
     }
   }
@@ -444,9 +518,29 @@ export class DailyTransport extends Transport {
       throw new RTVIError("Transport instance not initialized");
     }
 
+    // PipecatClient only calls this before anything has started local media
+    // in this session, so this shouldn't happen. If it does, leave the
+    // running devices and the transport state as they are.
+    if (!this._needsStartCamera) return;
+
     this.state = "initializing";
 
-    const infos = await this._daily.startCamera(this._dailyFactoryOptions);
+    this._micEnabled = !this._dailyFactoryOptions.startAudioOff;
+    this._camEnabled = !this._dailyFactoryOptions.startVideoOff;
+    const infos = await this._daily
+      .startCamera(this._dailyFactoryOptions)
+      .finally(() => this._applyPreInitCache());
+    await this._reportDevices(infos);
+
+    this.state = "initialized";
+  }
+
+  /** Report the device lists and the devices startCamera() selected. */
+  private async _reportDevices(infos: {
+    camera: MediaDeviceInfo | Record<string, never>;
+    mic: MediaDeviceInfo | Record<string, never>;
+    speaker: MediaDeviceInfo | Record<string, never>;
+  }) {
     const { devices } = await this._daily.enumerateDevices();
     const cams = devices.filter((d) => d.kind === "videoinput");
     const mics = devices.filter((d) => d.kind === "audioinput");
@@ -463,8 +557,6 @@ export class DailyTransport extends Transport {
     this._callbacks.onSpeakerUpdated?.(infos.speaker as MediaDeviceInfo);
 
     await this.startAudioLevelObservers();
-
-    this.state = "initialized";
   }
 
   private async startAudioLevelObservers() {
@@ -526,7 +618,19 @@ export class DailyTransport extends Transport {
     this.state = "connecting";
 
     try {
-      await this._daily.join(this._dailyFactoryOptions);
+      // join() keeps local media as it is if something already started it.
+      // If nothing did, join with the devices as _micEnabled / _camEnabled
+      // have them: the flags if nothing changed them, otherwise whatever
+      // enableMic() / enableCam() or disconnect() left. (PipecatClient runs
+      // initDevices() first when it wants the flags applied, so this matters
+      // when it's keeping the devices as they are.)
+      await this._daily
+        .join({
+          ...this._dailyFactoryOptions,
+          startAudioOff: !this._micEnabled,
+          startVideoOff: !this._camEnabled,
+        })
+        .finally(() => this._applyPreInitCache());
     } catch (e) {
       logger.error("Failed to join room", e);
       this.state = "error";
@@ -657,7 +761,11 @@ export class DailyTransport extends Transport {
     this._currentAudioTrack = null;
     this.stopRecording();
 
+    this._preInitCache = {};
     await this._daily.leave();
+    // leave() turns the devices off without track-stopped events.
+    this._micEnabled = false;
+    this._camEnabled = false;
   }
 
   public sendMessage(message: RTVIMessage) {

@@ -1,5 +1,5 @@
 import { browserSupportsScreenShare } from "./browserSupport";
-import { CaptureSupport, MediaManager } from "./mediaManager";
+import { CaptureSupport, isLocalTrackType, MediaManager } from "./mediaManager";
 import { MediaStreamRecorder, WavStreamPlayer } from "../wavtools";
 
 import Daily, {
@@ -26,9 +26,7 @@ export class DailyMediaManager extends MediaManager {
   private _mediaStreamRecorder: MediaStreamRecorder | undefined;
   private _wavStreamPlayer: WavStreamPlayer | undefined;
 
-  private _initialized: boolean;
   private _connected: boolean;
-  private _connectResolve: ((value: void | PromiseLike<void>) => void) | null;
 
   private _currentAudioTrack: MediaStreamTrack | null;
   private _selectedCam: MediaDeviceInfo | Record<string, never> = {};
@@ -36,28 +34,20 @@ export class DailyMediaManager extends MediaManager {
   private _selectedSpeaker: MediaDeviceInfo | Record<string, never> = {};
 
   private _remoteAudioLevelInterval: NodeJS.Timeout | null = null;
-
-  private onTrackStartedCallback?: (event: DailyEventObjectTrack) => void;
-  private onTrackStoppedCallback?: (event: DailyEventObjectTrack) => void;
+  private _playerStarted: Promise<void> | null = null;
 
   private _recorderChunkSize: number | undefined = undefined;
 
   constructor(
     enablePlayer: boolean = true,
     enableRecording: boolean = true,
-    onTrackStartedCallback?: (event: DailyEventObjectTrack) => void,
-    onTrackStoppedCallback?: (event: DailyEventObjectTrack) => void,
     recorderChunkSize: number | undefined = undefined,
     recorderSampleRate: number = 24000,
     playerSampleRate: number = 24000
   ) {
     super();
-    this._initialized = false;
     this._connected = false;
     this._currentAudioTrack = null;
-    this._connectResolve = null;
-    this.onTrackStartedCallback = onTrackStartedCallback;
-    this.onTrackStoppedCallback = onTrackStoppedCallback;
     this._recorderChunkSize = recorderChunkSize;
 
     this._supportsScreenShare = browserSupportsScreenShare();
@@ -89,16 +79,53 @@ export class DailyMediaManager extends MediaManager {
     this._daily.on("local-audio-level", this._handleLocalAudioLevel.bind(this));
   }
 
-  async initialize(): Promise<void> {
-    if (this._initialized) {
-      console.warn("DailyMediaManager already initialized");
-      return;
-    }
-    const infos = await this._daily.startCamera({
-      startVideoOff: !this._camEnabled,
-      startAudioOff: !this._micEnabled,
-      dailyConfig: { useDevicePreferenceCookies: true },
-    });
+  /**
+   * Whether startCamera() has yet to run for this call, so setLocalAudio() /
+   * setLocalVideo() would do nothing.
+   */
+  private get _needsStartCamera(): boolean {
+    return ["new", "left-meeting", "error"].includes(
+      this._daily.meetingState()
+    );
+  }
+
+  /**
+   * Start local media with just this device, for a toggle made before
+   * anything has started it. daily-js reports a blocked device through
+   * camera-error; a rejection here is any other failure (such as daily-js
+   * failing to load), so the device goes off and the failure is reported.
+   */
+  private _startJust(device: "mic" | "cam"): void {
+    this._startCamera({ mic: device === "mic", cam: device === "cam" }).catch(
+      (e) => {
+        console.error("Failed to start the " + device, e);
+        if (device === "mic") this._micEnabled = false;
+        else this._camEnabled = false;
+        this._callbacks.onDeviceError?.(
+          new DeviceError(
+            [device],
+            "unknown",
+            e instanceof Error ? e.message : String(e)
+          )
+        );
+      }
+    );
+  }
+
+  /**
+   * Start local media with the given devices on, report the devices, and get
+   * the bot-audio player ready.
+   */
+  private async _startCamera(on: { mic: boolean; cam: boolean }) {
+    const start = this._daily
+      .startCamera({
+        startVideoOff: !on.cam,
+        startAudioOff: !on.mic,
+        dailyConfig: { useDevicePreferenceCookies: true },
+      })
+      .finally(() => this._applyPreInitCache());
+    this._cameraStart = start;
+    const infos = await start;
     const { devices } = await this._daily.enumerateDevices();
     const cams = devices.filter((d) => d.kind === "videoinput");
     const mics = devices.filter((d) => d.kind === "audioinput");
@@ -117,22 +144,76 @@ export class DailyMediaManager extends MediaManager {
     if (!this._daily.isLocalAudioLevelObserverRunning())
       await this._daily.startLocalAudioLevelObserver(100);
 
-    if (this._wavStreamPlayer) {
-      await this._wavStreamPlayer.connect();
-      if (!this._remoteAudioLevelInterval) {
-        this._remoteAudioLevelInterval = setInterval(() => {
-          const frequencies = this._wavStreamPlayer!.getFrequencies();
-          let aveVal = 0;
-          if (frequencies.values?.length) {
-            aveVal =
-              frequencies.values.reduce((a, c) => a + c, 0) /
-              frequencies.values.length;
-          }
-          this._handleRemoteAudioLevel(aveVal);
-        }, 100);
-      }
+    await this._startPlayer();
+  }
+
+  // The startCamera() under way, for connect() to wait on.
+  private _cameraStart: Promise<unknown> | null = null;
+
+  // A setLocalAudio() / setLocalVideo() made before daily-js's call machine
+  // has set up the session (while startCamera() is starting local media) is
+  // lost, so a toggle made then is cached here and applied once the start
+  // resolves. Only the last one counts.
+  private _preInitCache: { mic?: boolean; cam?: boolean } = {};
+
+  /** Whether daily-js's call machine has set up the session's state. */
+  private get _callMachineInitialized(): boolean {
+    // Not public: set on call-machine-initialized, reset on leave().
+    return !!(this._daily as unknown as { _callMachineInitialized?: boolean })
+      ._callMachineInitialized;
+  }
+
+  private _applyPreInitCache() {
+    const { mic, cam } = this._preInitCache;
+    this._preInitCache = {};
+    // The start failed, so there's nothing to apply them to.
+    if (!this._callMachineInitialized) return;
+    if (mic !== undefined) this._setLocalAudio(mic);
+    if (cam !== undefined) this._daily.setLocalVideo(cam);
+  }
+
+  async initialize(): Promise<void> {
+    // PipecatClient only initializes the devices before anything has started
+    // local media in this session, so this shouldn't happen. If it does,
+    // leave the running devices as they are.
+    if (!this._needsStartCamera) return;
+
+    this._micEnabled = this._options?.enableMic ?? true;
+    this._camEnabled = this._options?.enableCam ?? false;
+    await this._startCamera({ mic: this._micEnabled, cam: this._camEnabled });
+  }
+
+  /**
+   * Get the bot-audio player ready, once per session. Local media starting
+   * does this, so it's usually done (or underway) before connect(); connect()
+   * calls it too, for when nothing started local media first, and every
+   * caller shares the one start.
+   */
+  private _startPlayer(): Promise<void> {
+    if (!this._playerStarted) {
+      const started = this._connectPlayer(
+        () => this._playerStarted === started
+      );
+      this._playerStarted = started;
     }
-    this._initialized = true;
+    return this._playerStarted;
+  }
+
+  private async _connectPlayer(isCurrent: () => boolean): Promise<void> {
+    if (!this._wavStreamPlayer) return;
+    await this._wavStreamPlayer.connect();
+    // disconnect() ran while the player was connecting.
+    if (!isCurrent()) return;
+    this._remoteAudioLevelInterval = setInterval(() => {
+      const frequencies = this._wavStreamPlayer!.getFrequencies();
+      let aveVal = 0;
+      if (frequencies.values?.length) {
+        aveVal =
+          frequencies.values.reduce((a, c) => a + c, 0) /
+          frequencies.values.length;
+      }
+      this._handleRemoteAudioLevel(aveVal);
+    }, 100);
   }
 
   async connect(): Promise<void> {
@@ -141,21 +222,29 @@ export class DailyMediaManager extends MediaManager {
       return;
     }
     this._connected = true;
-    if (!this._initialized) {
-      return new Promise((resolve) => {
-        (async () => {
-          this._connectResolve = resolve;
-          await this.initialize();
-          // Without a recorder, handleTrackStarted never fires to resolve this
-          // promise, so resolve here once initialization is complete.
-          if (this._connectResolve && !this._mediaStreamRecorder) {
-            this._connectResolve();
-            this._connectResolve = null;
-          }
-        })();
-      });
+
+    // Keep local media as it is if something already started it. If nothing
+    // did, start it with the devices as _micEnabled / _camEnabled have them:
+    // the flags if nothing changed them, otherwise whatever enableMic() /
+    // enableCam() or disconnect() left. (PipecatClient initializes the
+    // devices first when it wants the flags applied.)
+    if (this._needsStartCamera) {
+      await this._startCamera({ mic: this._micEnabled, cam: this._camEnabled });
+    } else if (!this._callMachineInitialized) {
+      // A startCamera() is under way.
+      await this._cameraStart?.catch(() => {});
+      // disconnect() ran while waiting on the start.
+      if (!this._connected) return;
     }
-    if (this._micEnabled) {
+
+    await this._startPlayer();
+
+    // A mic track that started before connect() is waiting in the recorder;
+    // one that starts later begins recording from handleTrackStarted.
+    if (
+      this._micEnabled &&
+      this._mediaStreamRecorder?.getStatus() === "paused"
+    ) {
       this._startRecording();
     }
   }
@@ -165,12 +254,18 @@ export class DailyMediaManager extends MediaManager {
       clearInterval(this._remoteAudioLevelInterval);
     }
     this._remoteAudioLevelInterval = null;
-    this._daily.leave();
-    this._currentAudioTrack = null;
-    await this._mediaStreamRecorder?.end();
-    this._wavStreamPlayer?.interrupt();
-    this._initialized = false;
+    this._playerStarted = null;
     this._connected = false;
+    this._preInitCache = {};
+    await this._daily.leave();
+    // leave() turns the devices off without track-stopped events.
+    this._micEnabled = false;
+    this._camEnabled = false;
+    this._currentAudioTrack = null;
+    if (this._mediaStreamRecorder?.getStatus() !== "ended") {
+      await this._mediaStreamRecorder?.end();
+    }
+    this._wavStreamPlayer?.interrupt();
   }
 
   async interruptBotAudio(): Promise<unknown> {
@@ -260,7 +355,19 @@ export class DailyMediaManager extends MediaManager {
 
   async enableMic(enable: boolean): Promise<void> {
     this._micEnabled = enable;
-    if (!this._daily.participants()?.local) return;
+    if (this._needsStartCamera) {
+      // Nothing has started local media yet, so the cam is off too. Turning
+      // the mic on starts local media with just the mic.
+      this._camEnabled = false;
+      if (enable) this._startJust("mic");
+    } else if (!this._callMachineInitialized) {
+      this._preInitCache.mic = enable;
+    } else {
+      this._setLocalAudio(enable);
+    }
+  }
+
+  private _setLocalAudio(enable: boolean): void {
     this._daily.setLocalAudio(enable);
     if (this._mediaStreamRecorder) {
       if (enable) {
@@ -276,7 +383,14 @@ export class DailyMediaManager extends MediaManager {
   }
   enableCam(enable: boolean): void {
     this._camEnabled = enable;
-    this._daily.setLocalVideo(enable);
+    if (this._needsStartCamera) {
+      this._micEnabled = false;
+      if (enable) this._startJust("cam");
+    } else if (!this._callMachineInitialized) {
+      this._preInitCache.cam = enable;
+    } else {
+      this._daily.setLocalVideo(enable);
+    }
   }
   enableScreenShare(enable: boolean): void {
     if (enable) {
@@ -455,10 +569,6 @@ export class DailyMediaManager extends MediaManager {
               await this._mediaStreamRecorder.begin(event.track);
               if (this._connected) {
                 this._startRecording();
-                if (this._connectResolve) {
-                  this._connectResolve();
-                  this._connectResolve = null;
-                }
               }
             } catch (e) {
               // void. nothing to do.
@@ -495,7 +605,9 @@ export class DailyMediaManager extends MediaManager {
         ? dailyParticipantToParticipant(event.participant)
         : undefined
     );
-    this.onTrackStartedCallback?.(event);
+    if (isLocalTrackType(event.type)) {
+      this._onTrackStarted?.(event.track, event.type);
+    }
   }
 
   protected handleTrackStopped(event: DailyEventObjectTrack) {
@@ -517,7 +629,9 @@ export class DailyMediaManager extends MediaManager {
         ? dailyParticipantToParticipant(event.participant)
         : undefined
     );
-    this.onTrackStoppedCallback?.(event);
+    if (isLocalTrackType(event.type)) {
+      this._onTrackStopped?.(event.track, event.type);
+    }
   }
 }
 
