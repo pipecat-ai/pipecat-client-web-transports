@@ -53,6 +53,9 @@ export interface DailyTransportConstructorOptions extends DailyFactoryOptions {
   bufferLocalAudioUntilBotReady?: boolean;
 }
 
+// Longest wait for the bot's media before client-ready goes anyway (ms).
+const BOT_MEDIA_TIMEOUT_MS = 20_000;
+
 export enum DailyRTVIMessageType {
   AUDIO_BUFFERING_STARTED = "audio-buffering-started",
   AUDIO_BUFFERING_STOPPED = "audio-buffering-stopped",
@@ -123,6 +126,8 @@ export class DailyTransport extends Transport {
   private _dailyFactoryOptions: DailyFactoryOptions;
 
   private _bufferLocalAudioUntilBotReady: boolean;
+  // Ends a pending sendReadyMessage() without sending client-ready.
+  private _endBotMediaWait: (() => void) | null = null;
   private _botId: string = "";
   private _selectedCam: MediaDeviceInfo | Record<string, never> = {};
   private _selectedMic: MediaDeviceInfo | Record<string, never> = {};
@@ -348,7 +353,9 @@ export class DailyTransport extends Transport {
    * setLocalAudio() / setLocalVideo() would do nothing.
    */
   private get _needsStartCamera(): boolean {
-    return ["new", "left-meeting", "error"].includes(this._daily.meetingState());
+    return ["new", "left-meeting", "error"].includes(
+      this._daily.meetingState()
+    );
   }
 
   /**
@@ -682,10 +689,23 @@ export class DailyTransport extends Transport {
         if (!p.local && p.tracks?.audio?.persistentTrack) {
           // If we already have a remote audio track, we can send the ready message immediately
           sendReadyMessage();
-          resolve();
           return;
         }
       }
+
+      let done = false;
+      // Settles the wait once, sending client-ready unless the session
+      // ended first.
+      const finish = (send: boolean) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        this._daily.off("track-started", readyHandler);
+        if (this._endBotMediaWait === end) this._endBotMediaWait = null;
+        if (send) sendReadyMessage();
+        else resolve();
+      };
+      const end = () => finish(false);
 
       const readyHandler = (ev: DailyEventObjectTrack) => {
         if (!ev.participant?.local) {
@@ -700,14 +720,28 @@ export class DailyTransport extends Transport {
             // Add 500ms delay for iOS devices:
             // This is a workaround for iOS devices clipping a portion
             // of the audio after the track becomes playable.
-            setTimeout(sendReadyMessage, 500);
+            // It replaces the wait's timeout, which no longer applies.
+            clearTimeout(timer);
+            timer = setTimeout(() => finish(true), 500);
           } else {
             // Non-iOS device, send ready message immediately
-            sendReadyMessage();
+            finish(true);
           }
         }
       };
 
+      // A bot that never publishes would otherwise hold client-ready, and
+      // with it connect(), forever. Sending it anyway still connects a bot
+      // with no media; one that's stuck fails PipecatClient's own wait for
+      // bot-ready.
+      let timer = setTimeout(() => {
+        logger.warn(
+          `[Daily Transport] no bot media after ${BOT_MEDIA_TIMEOUT_MS}ms; sending client-ready anyway`
+        );
+        finish(true);
+      }, BOT_MEDIA_TIMEOUT_MS);
+
+      this._endBotMediaWait = end;
       this._daily.on("track-started", readyHandler);
     });
   }
@@ -754,6 +788,7 @@ export class DailyTransport extends Transport {
 
   async _disconnect() {
     this.state = "disconnecting";
+    this._endBotMediaWait?.();
     this._daily.stopLocalAudioLevelObserver();
     this._daily.stopRemoteParticipantsAudioLevelObserver();
 
@@ -1024,6 +1059,7 @@ export class DailyTransport extends Transport {
   }
 
   private handleLeftMeeting() {
+    this._endBotMediaWait?.();
     this.state = "disconnected";
     this._botId = "";
     this._callbacks.onDisconnected?.();
@@ -1031,6 +1067,7 @@ export class DailyTransport extends Transport {
 
   private handleFatalError(ev: DailyEventObjectFatalError) {
     logger.error("Daily fatal error", ev.errorMsg);
+    this._endBotMediaWait?.();
     this.state = "error";
     this._botId = "";
     this._callbacks.onError?.(RTVIMessage.error(ev.errorMsg, true));

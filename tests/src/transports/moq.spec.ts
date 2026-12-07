@@ -754,6 +754,27 @@ describe("MoqTransport — relay reconnects", () => {
 
     expect(recorder.states).toEqual(["disconnecting", "disconnected"]);
   });
+
+  test("sendReadyMessage() becomes 'ready' as soon as the bot's audio is subscribed", async () => {
+    vi.useFakeTimers();
+    try {
+      const { callbacks, recorder } = buildSpyCallbacks();
+      wireTransport(transport, callbacks);
+      const internals = transport as unknown as Internals;
+      connectTo(internals, fakeConnection("connected"));
+      recorder.states.length = 0;
+
+      const ready = transport.sendReadyMessage();
+      internals._audioSource!.out.track.set({});
+      internals._audioSource!.out.config.set({});
+      await vi.advanceTimersByTimeAsync(1);
+      await ready;
+
+      expect(recorder.states).toEqual(["ready"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 /**
