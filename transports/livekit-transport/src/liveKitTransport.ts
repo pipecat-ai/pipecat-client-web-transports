@@ -700,6 +700,13 @@ export class LiveKitTransport extends Transport {
     const device = devices.find((d) => d.deviceId === deviceId);
     const selected = (isMic ? this._selectedMic : this._selectedCam) as
       MediaDeviceInfo | Record<string, never>;
+    // The first device picked for this kind is a new grant (on the first
+    // acquire, or once a blocked device recovers), which can change what the
+    // device lists show, so report them too.
+    if (device && !selected.deviceId) {
+      if (isMic) this._callbacks.onAvailableMicsUpdated?.(devices);
+      else this._callbacks.onAvailableCamsUpdated?.(devices);
+    }
     if (device && selected.deviceId !== device.deviceId) {
       if (isMic) {
         this._selectedMic = device;

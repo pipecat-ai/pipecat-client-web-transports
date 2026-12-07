@@ -342,6 +342,9 @@ export class FakeDailyCall {
   async setInputDevicesAsync() {
     return this._deviceInfos();
   }
+  async getInputDevices() {
+    return this._deviceInfos();
+  }
   async setOutputDeviceAsync() {
     return { speaker: { ...FAKE_DEVICES[2] } };
   }

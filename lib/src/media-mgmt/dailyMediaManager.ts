@@ -31,6 +31,9 @@ export class DailyMediaManager extends MediaManager {
   private _currentAudioTrack: MediaStreamTrack | null;
   private _selectedCam: MediaDeviceInfo | Record<string, never> = {};
   private _selectedMic: MediaDeviceInfo | Record<string, never> = {};
+  // Devices a camera-error reported, whose next local track is reported as
+  // a new grant (see _reportRecoveredDevice).
+  private _erroredDevices = new Set<DeviceArray[number]>();
   private _selectedSpeaker: MediaDeviceInfo | Record<string, never> = {};
 
   private _remoteAudioLevelInterval: NodeJS.Timeout | null = null;
@@ -546,7 +549,38 @@ export class DailyMediaManager extends MediaManager {
     if (deviceError.devices.includes("cam")) {
       this._camEnabled = this._daily.localVideo();
     }
+    deviceError.devices.forEach((d) => this._erroredDevices.add(d));
     this._callbacks.onDeviceError?.(deviceError);
+  }
+
+  /**
+   * Report a device that started after a camera-error the way a first grant
+   * is reported: the device lists, which a grant can change, and the
+   * selected device. That's what moves the client's mediaState out of
+   * error, so don't leave it to daily-js's own device events.
+   */
+  private async _reportRecoveredDevice(kind: "mic" | "cam") {
+    try {
+      const [{ devices }, infos] = await Promise.all([
+        this._daily.enumerateDevices(),
+        this._daily.getInputDevices(),
+      ]);
+      if (kind === "mic") {
+        this._callbacks.onAvailableMicsUpdated?.(
+          devices.filter((d) => d.kind === "audioinput")
+        );
+        this._selectedMic = infos.mic;
+        this._callbacks.onMicUpdated?.(infos.mic as MediaDeviceInfo);
+      } else {
+        this._callbacks.onAvailableCamsUpdated?.(
+          devices.filter((d) => d.kind === "videoinput")
+        );
+        this._selectedCam = infos.camera;
+        this._callbacks.onCamUpdated?.(infos.camera as MediaDeviceInfo);
+      }
+    } catch (e) {
+      console.warn(`Failed to report the ${kind}`, e);
+    }
   }
 
   private _handleLocalAudioLevel(ev: DailyEventObjectLocalAudioLevel) {
@@ -559,6 +593,12 @@ export class DailyMediaManager extends MediaManager {
 
   protected async handleTrackStarted(event: DailyEventObjectTrack) {
     if (!event.participant?.local) return;
+    if (event.type === "audio" || event.type === "video") {
+      const kind = event.type === "audio" ? "mic" : "cam";
+      if (this._erroredDevices.delete(kind)) {
+        void this._reportRecoveredDevice(kind);
+      }
+    }
     if (event.track.kind === "audio") {
       this._micEnabled = true;
       if (this._mediaStreamRecorder) {
