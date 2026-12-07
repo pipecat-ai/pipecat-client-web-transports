@@ -139,6 +139,11 @@ export class WavMediaManager extends MediaManager {
   // after it, so once it's reported, hold further mic errors until the next
   // device call or until the mic starts.
   private _micErrorReported = false;
+  // Whether the mic has failed since it was last acquired, so the next
+  // acquire is reported as a new grant (see _reportMic).
+  private _micErrored = false;
+  // The mic onMicUpdated last reported.
+  private _reportedMicId: string | undefined;
   // The mic track onTrackStarted was last fired for, so a new track (from
   // begin()) or a re-enabled one fires it, and a disabled one onTrackStopped.
   private _startedTrack: MediaStreamTrack | null = null;
@@ -305,6 +310,7 @@ export class WavMediaManager extends MediaManager {
       try {
         await this._micStarted;
         this._micErrorReported = false;
+        await this._reportMic();
       } catch {
         // begin() has already reported it through onDeviceError. The mic
         // didn't start, so it's off whatever was asked for.
@@ -314,6 +320,26 @@ export class WavMediaManager extends MediaManager {
       }
     }
     await this._syncMic();
+  }
+
+  /**
+   * Report the mic just acquired, which is what moves the client's
+   * mediaState to granted. After a failure (e.g. a blocked mic the user has
+   * since allowed) report the device list too, which a grant can change.
+   */
+  private async _reportMic(): Promise<void> {
+    const deviceId = this._wavRecorder.stream
+      ?.getAudioTracks()[0]
+      ?.getSettings().deviceId;
+    const mics = await this.getAllMics();
+    if (this._micErrored) {
+      this._micErrored = false;
+      this._callbacks.onAvailableMicsUpdated?.(mics);
+    }
+    const mic = mics.find((d) => d.deviceId === deviceId);
+    if (!mic || mic.deviceId === this._reportedMicId) return;
+    this._reportedMicId = mic.deviceId;
+    this._callbacks.onMicUpdated?.(mic);
   }
 
   /**
@@ -387,6 +413,7 @@ export class WavMediaManager extends MediaManager {
     type: DeviceErrorType;
     error?: Error;
   }) {
+    if (devices.includes("mic")) this._micErrored = true;
     if (devices.length === 1 && devices[0] === "mic") {
       if (this._micErrorReported) return;
       this._micErrorReported = true;

@@ -19,7 +19,9 @@
  *    enableMic(), enableCam() or connect(), and works again after
  *    disconnect().
  * 7. A blocked device reports a DeviceError; the recovery is enableMic() /
- *    enableCam(), not another initDevices().
+ *    enableCam(), not another initDevices(). A recovered device is reported
+ *    like a newly granted one: the device lists and the selected device are
+ *    reported again, so mediaState moves to granted.
  * 8. A failed connect() turns the devices off, like any other disconnect.
  * 9. isMicEnabled / isCamEnabled report what the devices are actually doing.
  * 10. A transport that can't capture a cam throws UnsupportedFeatureError
@@ -87,6 +89,8 @@ export function describeDeviceContract(harness: DeviceHarness): void {
       onDeviceError: vi.fn<(error: DeviceError) => void>(),
       onAvailableMicsUpdated: vi.fn(),
       onAvailableCamsUpdated: vi.fn(),
+      onMicUpdated: vi.fn<(mic: MediaDeviceInfo) => void>(),
+      onCamUpdated: vi.fn<(cam: MediaDeviceInfo) => void>(),
       onUnsupportedFeature: vi.fn(),
     };
 
@@ -693,6 +697,17 @@ export function describeDeviceContract(harness: DeviceHarness): void {
         expect(devices()).toEqual({ mic: false, cam: true });
       });
 
+      test("reports the device it turned on, so mediaState is granted", async () => {
+        const c = makeClient({ mic: true, cam: false });
+
+        await initDevices(c);
+
+        expect(
+          callbacks.onMicUpdated.mock.calls.some(([d]) => !!d?.deviceId)
+        ).toBe(true);
+        expect(c.mediaState.mic).toEqual({ state: "granted" });
+      });
+
       test("reports the device lists", async () => {
         const c = makeClient({ mic: true, cam: false });
 
@@ -933,6 +948,74 @@ export function describeDeviceContract(harness: DeviceHarness): void {
         await enable(c, "mic", true);
 
         expect(devices().mic).toBe(true);
+      });
+
+      // Once the user grants a blocked device, the browser exposes it, so the
+      // transport reports the device lists and the selected device again,
+      // as it would for a first grant. That's what moves the client's
+      // mediaState out of blocked.
+      describe("a device recovered by enableMic() / enableCam() is reported as granted", () => {
+        const reportedMic = () =>
+          callbacks.onMicUpdated.mock.calls.some(([d]) => !!d?.deviceId);
+        const reportedCam = () =>
+          callbacks.onCamUpdated.mock.calls.some(([d]) => !!d?.deviceId);
+
+        test("before connect(), after a blocked initDevices()", async () => {
+          inst.devices.blocked.mic = true;
+          const c = makeClient({ mic: true, cam: false });
+          await initDevices(c);
+          expect(c.mediaState.mic).toEqual({
+            state: "error",
+            reason: "blocked",
+          });
+          inst.devices.blocked.mic = false;
+          callbacks.onMicUpdated.mockClear();
+          callbacks.onAvailableMicsUpdated.mockClear();
+
+          await enable(c, "mic", true);
+
+          expect(reportedMic()).toBe(true);
+          expect(callbacks.onAvailableMicsUpdated).toHaveBeenCalled();
+          expect(c.mediaState.mic).toEqual({ state: "granted" });
+        });
+
+        test("mid-session, after a connect() with the mic blocked", async () => {
+          inst.devices.blocked.mic = true;
+          const c = makeClient({ mic: true, cam: false });
+          await connect(c);
+          expect(c.mediaState.mic).toEqual({
+            state: "error",
+            reason: "blocked",
+          });
+          inst.devices.blocked.mic = false;
+          callbacks.onMicUpdated.mockClear();
+          callbacks.onAvailableMicsUpdated.mockClear();
+
+          await enable(c, "mic", true);
+
+          expect(reportedMic()).toBe(true);
+          expect(callbacks.onAvailableMicsUpdated).toHaveBeenCalled();
+          expect(c.mediaState.mic).toEqual({ state: "granted" });
+        });
+
+        camTest("the cam, after a blocked initDevices()", async () => {
+          inst.devices.blocked.cam = true;
+          const c = makeClient({ mic: false, cam: true });
+          await initDevices(c);
+          expect(c.mediaState.cam).toEqual({
+            state: "error",
+            reason: "blocked",
+          });
+          inst.devices.blocked.cam = false;
+          callbacks.onCamUpdated.mockClear();
+          callbacks.onAvailableCamsUpdated.mockClear();
+
+          await enable(c, "cam", true);
+
+          expect(reportedCam()).toBe(true);
+          expect(callbacks.onAvailableCamsUpdated).toHaveBeenCalled();
+          expect(c.mediaState.cam).toEqual({ state: "granted" });
+        });
       });
 
       camTest(
