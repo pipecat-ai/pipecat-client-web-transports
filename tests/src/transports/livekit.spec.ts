@@ -617,6 +617,106 @@ describe("LiveKitTransport — characterization", () => {
       expect(transport.state).toBe("ready");
     });
 
+    // A bot that never publishes would otherwise hold client-ready (and
+    // connect()) forever, so the wait is bounded at 20 seconds.
+    describe("bounded wait for the bot's media", () => {
+      const silentBot = {
+        identity: "bot-1",
+        name: "Bot",
+        getTrackPublication: () => undefined,
+      };
+
+      function joinSilentBot(t: LiveKitTransport) {
+        roomOf(t).remoteParticipants.set("bot-1", silentBot);
+        roomOf(t).emit(RoomEvent.ParticipantConnected, silentBot);
+      }
+
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      test("sendReadyMessage() sends client-ready anyway after 20s", async () => {
+        const { callbacks, recorder } = buildSpyCallbacks();
+        wireTransport(transport, callbacks);
+        recorder.states.length = 0;
+        joinSilentBot(transport);
+
+        const readyPromise = transport.sendReadyMessage();
+        await vi.advanceTimersByTimeAsync(19_999);
+        expect(recorder.states).toEqual([]);
+        await vi.advanceTimersByTimeAsync(1);
+        await readyPromise;
+
+        expect(recorder.states).toEqual(["ready"]);
+        expect(
+          roomOf(transport).localParticipant.publishData
+        ).toHaveBeenCalledTimes(1);
+      });
+
+      test("the bot's track arriving first stops the timer", async () => {
+        const { callbacks, recorder } = buildSpyCallbacks();
+        wireTransport(transport, callbacks);
+        recorder.states.length = 0;
+        joinSilentBot(transport);
+
+        const readyPromise = transport.sendReadyMessage();
+        roomOf(transport).emit(
+          RoomEvent.TrackSubscribed,
+          { kind: "audio", mediaStreamTrack: {} },
+          { source: Track.Source.Microphone },
+          silentBot
+        );
+        await readyPromise;
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        expect(recorder.states).toEqual(["ready"]);
+        expect(
+          roomOf(transport).localParticipant.publishData
+        ).toHaveBeenCalledTimes(1);
+      });
+
+      test("_disconnect() while waiting settles sendReadyMessage() without sending client-ready", async () => {
+        const { callbacks, recorder } = buildSpyCallbacks();
+        wireTransport(transport, callbacks);
+        await connect(transport, { url: "wss://lk.example", token: "t" });
+        joinSilentBot(transport);
+        recorder.states.length = 0;
+
+        const readyPromise = transport.sendReadyMessage();
+        await transport._disconnect();
+        await readyPromise;
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        expect(recorder.states).not.toContain("ready");
+        expect(
+          roomOf(transport).localParticipant.publishData
+        ).not.toHaveBeenCalled();
+      });
+
+      test("the room dropping while waiting settles sendReadyMessage() without sending client-ready", async () => {
+        const { callbacks, recorder } = buildSpyCallbacks();
+        wireTransport(transport, callbacks);
+        await connect(transport, { url: "wss://lk.example", token: "t" });
+        joinSilentBot(transport);
+        recorder.states.length = 0;
+
+        const readyPromise = transport.sendReadyMessage();
+        roomOf(transport).state = "disconnected";
+        roomOf(transport).emit(RoomEvent.Disconnected);
+        await readyPromise;
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        expect(recorder.states).toEqual(["disconnected"]);
+        expect(
+          roomOf(transport).localParticipant.publishData
+        ).not.toHaveBeenCalled();
+      });
+    });
+
     test("_disconnect(): disconnecting → disconnected, disconnects room, removes listener, fires onDisconnected", async () => {
       const { callbacks, recorder, spies } = buildSpyCallbacks();
       wireTransport(transport, callbacks);

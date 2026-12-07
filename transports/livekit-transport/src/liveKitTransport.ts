@@ -42,6 +42,9 @@ export type LiveKitConnectParams = {
 
 export type LiveKitTransportConstructorOptions = RoomOptions;
 
+// Longest wait for the bot's media before client-ready goes anyway (ms).
+const BOT_MEDIA_TIMEOUT_MS = 20_000;
+
 export class LiveKitTransport extends Transport {
   private _room: Room;
 
@@ -52,8 +55,10 @@ export class LiveKitTransport extends Transport {
   private _micEnabled: boolean = false;
   private _camEnabled: boolean = false;
   private _listenersAttached: boolean = false;
+  // Set while sendReadyMessage() waits on the bot's media: sends client-ready
+  // once it arrives, or ends the wait without sending it.
   private _readyHandler: (() => void) | null = null;
-  private _readyReject: ((reason?: unknown) => void) | null = null;
+  private _endBotMediaWait: (() => void) | null = null;
   private _deviceChangeHandler = () => {
     void this._handleDeviceChange();
   };
@@ -780,7 +785,13 @@ export class LiveKitTransport extends Transport {
   }
 
   async sendReadyMessage() {
-    return new Promise<void>((resolve, reject) => {
+    return new Promise<void>((resolve) => {
+      const sendReadyMessage = () => {
+        this.state = "ready";
+        this.sendMessage(RTVIMessage.clientReady());
+        resolve();
+      };
+
       // "ready" means the bot can hear/see us and we can hear/see it, not
       // just "connected to the room" — so only resolve immediately if the
       // bot's mic or cam track is already subscribed; otherwise wait for
@@ -793,26 +804,37 @@ export class LiveKitTransport extends Transport {
         !!botParticipant?.getTrackPublication(Track.Source.Camera)?.track;
 
       if (hasBotMedia) {
-        this.state = "ready";
-        this.sendMessage(RTVIMessage.clientReady());
-        resolve();
+        sendReadyMessage();
         return;
       }
 
-      const readyHandler = () => {
-        this.state = "ready";
-        this.sendMessage(RTVIMessage.clientReady());
-        resolve();
+      // Settles the wait once, sending client-ready unless the session
+      // ended first.
+      const finish = (send: boolean) => {
+        if (this._endBotMediaWait !== end) return;
+        clearTimeout(timeout);
         this._readyHandler = null;
-        this._readyReject = null;
+        this._endBotMediaWait = null;
+        if (send) sendReadyMessage();
+        else resolve();
       };
-      this._readyHandler = readyHandler;
-      // Rejected from handleRoomDisconnected() if the room drops (network
-      // loss, room closed server-side) before the bot ever subscribes —
-      // otherwise this promise would hang forever, matching
-      // openai-realtime-webrtc-transport's _botIsReadyResolve.reject() on a
-      // failed/closed peer connection.
-      this._readyReject = reject;
+      const end = () => finish(false);
+      this._readyHandler = () => finish(true);
+      // Ended from handleRoomDisconnected() if the room drops (network loss,
+      // room closed server-side, or _disconnect()) before the bot's media
+      // arrives. PipecatClient fails connect() on the disconnect itself.
+      this._endBotMediaWait = end;
+
+      // A bot that never publishes would otherwise hold client-ready, and
+      // with it connect(), forever. Sending it anyway still connects a bot
+      // with no media; one that's stuck fails PipecatClient's own wait for
+      // bot-ready.
+      const timeout = setTimeout(() => {
+        logger.warn(
+          `[LiveKit Transport] no bot media after ${BOT_MEDIA_TIMEOUT_MS}ms; sending client-ready anyway`
+        );
+        finish(true);
+      }, BOT_MEDIA_TIMEOUT_MS);
     }); // End of Promise
   }
 
@@ -995,13 +1017,9 @@ export class LiveKitTransport extends Transport {
     if (this.state === "disconnected") return;
 
     // A pending sendReadyMessage() is still waiting on the bot's mic/cam
-    // track to subscribe — that will never happen now, so reject rather
-    // than leave the promise (and its caller) hanging forever.
-    if (this._readyReject) {
-      this._readyReject(new Error("LiveKit room disconnected before ready"));
-      this._readyHandler = null;
-      this._readyReject = null;
-    }
+    // track to subscribe — that will never happen now, so end the wait
+    // without sending client-ready rather than leave it hanging.
+    this._endBotMediaWait?.();
 
     // room.disconnect() stops tracks it actually published, but a track
     // acquired via initDevices()/enableMic()/enableCam() that was never
