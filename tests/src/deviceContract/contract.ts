@@ -1414,6 +1414,32 @@ export function describeDeviceContract(harness: DeviceHarness): void {
         expect(sent("mic", skip)).toBe(local(c, "mic"));
       });
 
+      // enableMic() / enableCam() don't wait for the device, so connect()
+      // can start while it's still being acquired (e.g. the permission
+      // prompt is still open).
+      test("a pre-connect enableMic(true), then without waiting connect(), is sent", async ({
+        skip,
+      }) => {
+        const c = makeClient({ mic: false, cam: false });
+        c.enableMic(true);
+        await connect(c);
+
+        expect(local(c, "mic")).not.toBeNull();
+        expect(sent("mic", skip)).toBe(local(c, "mic"));
+      });
+
+      camTest(
+        "a pre-connect enableCam(true), then without waiting connect(), is sent",
+        async ({ skip }) => {
+          const c = makeClient({ mic: false, cam: false });
+          c.enableCam(true);
+          await connect(c);
+
+          expect(local(c, "cam")).not.toBeNull();
+          expect(sent("cam", skip)).toBe(local(c, "cam"));
+        }
+      );
+
       test("a mic the flags left off is sent once turned on mid-session", async ({
         skip,
       }) => {

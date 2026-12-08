@@ -932,10 +932,11 @@ export class DailyTransport extends Transport {
   }
 
   /**
-   * Report a device that started after a camera-error the way a first grant
-   * is reported: the device lists, which a grant can change, and the
-   * selected device. That's what moves the client's mediaState out of
-   * error, so don't leave it to daily-js's own device events.
+   * When a device starts after a camera-error, report it just as we do after
+   * the initial permission grant: update both the device lists and the
+   * selected device. These updates are what allow the client's mediaState
+   * to recover from error, so we must report them explicitly rather than
+   * relying on daily-js's device events.
    */
   private async _reportRecoveredDevice(kind: "mic" | "cam") {
     try {
