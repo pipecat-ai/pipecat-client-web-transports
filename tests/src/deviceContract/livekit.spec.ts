@@ -1,7 +1,11 @@
 import { vi } from "vitest";
 
 import { describeDeviceContract } from "./contract";
-import { failNextLivekitConnect, resetLivekit } from "./fakes/livekit";
+import {
+  failNextLivekitConnect,
+  livekitSentTrack,
+  resetLivekit,
+} from "./fakes/livekit";
 
 vi.mock(
   "livekit-client",
@@ -19,6 +23,7 @@ describeDeviceContract({
       transport: new LiveKitTransport(),
       connectParams: { url: "wss://fake.livekit.cloud", token: "fake-token" },
       failNextConnect: failNextLivekitConnect,
+      sentTrack: livekitSentTrack,
     };
   },
 });

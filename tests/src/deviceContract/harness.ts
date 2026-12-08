@@ -66,10 +66,10 @@ export interface HarnessInstance {
   /** Make the next connect() fail at the transport. */
   failNextConnect(): void;
   /**
-   * For a transport that sends the local tracks itself (SmallWebRTC): the
-   * track it is sending to the bot for `kind`, or null. The suite then
-   * checks it is the live local track. Leave out where the vendor SDK sends
-   * the tracks.
+   * The track the transport has the bot receiving for `kind` (sent over
+   * SmallWebRTC's peer connection, published to the LiveKit room), or null.
+   * The suite then checks it is the live local track. Leave out where the
+   * vendor SDK sends the tracks.
    */
   sentTrack?(kind: DeviceKind): MediaStreamTrack | null;
   /** Release anything the fakes hold (timers etc.). */

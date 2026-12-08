@@ -293,6 +293,7 @@ class Room {
 
   constructor(public options?: unknown) {
     this.localParticipant = new LocalParticipant(this);
+    livekitRooms.current = this;
   }
 
   on(event: string, cb: (...args: unknown[]) => void) {
@@ -340,8 +341,20 @@ class Room {
   }
 }
 
+/** The Room the transport last created. */
+export const livekitRooms: { current: Room | null } = { current: null };
+
 export function resetLivekit(_devices: DeviceLog): void {
   Room.failNextConnect = false;
+  livekitRooms.current = null;
+}
+
+/** The raw track published for `kind`, or null. */
+export function livekitSentTrack(kind: DeviceKind): MediaStreamTrack | null {
+  const source = kind === "mic" ? Track.Source.Microphone : Track.Source.Camera;
+  const publication =
+    livekitRooms.current?.localParticipant.publications.get(source);
+  return (publication?.track as LocalTrack | undefined)?.mediaStreamTrack ?? null;
 }
 
 export function failNextLivekitConnect(): void {

@@ -388,6 +388,14 @@ export class LiveKitTransport extends Transport {
       connectParams.token,
       connectParams.roomConnectionOptions
     );
+    // Observed below; this just keeps a failure while we wait on the devices
+    // from being reported as unhandled.
+    roomConnectPromise.catch(() => {});
+
+    // A pre-connect enableMic() / enableCam() doesn't wait for its device,
+    // so one may still be acquiring (e.g. behind a permission prompt). Wait
+    // for it, or its track is never published. The room connects meanwhile.
+    await Promise.all(Object.values(this._acquiring));
 
     // A disconnect() while a publish waits on the room makes it fail (once
     // the engine gives up), but that's no device error: the session is over.
