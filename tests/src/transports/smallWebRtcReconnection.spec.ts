@@ -79,7 +79,7 @@ describe("SmallWebRTCTransport reconnection-attempts counter (issue #169)", () =
     await caughtPromise;
 
     expect(fetchMock).toHaveBeenCalledTimes(4);
-    expect(callbacks.onDisconnected).toHaveBeenCalledTimes(1);
+    await expect(connectPromise).rejects.toThrow();
   });
 
   test("a legitimate successful reconnect resets the counter, so a later drop gets the full retry budget again", async () => {
@@ -120,6 +120,36 @@ describe("SmallWebRTCTransport reconnection-attempts counter (issue #169)", () =
     await caughtPromise;
 
     expect(fetchMock).toHaveBeenCalledTimes(5);
-    expect(callbacks.onDisconnected).toHaveBeenCalledTimes(1);
+    await expect(connectPromise).rejects.toThrow();
+  });
+
+  test("giving up after connect() resolved reports a fatal error, so the client disconnects", async () => {
+    let callCount = 0;
+    const fetchMock = vi.fn(async () => {
+      callCount += 1;
+      if (callCount === 1) return successfulAnswerResponse();
+      throw new TypeError("network unreachable");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { callbacks } = buildSpyCallbacks();
+    wireTransport(transport, callbacks);
+
+    const connectPromise = transport.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    getCurrentPc().lastDataChannel!.dispatch("open");
+    await connectPromise;
+
+    const connectedPc = getCurrentPc();
+    connectedPc.iceConnectionState = "failed";
+    connectedPc.dispatch("iceconnectionstatechange");
+    await vi.advanceTimersByTimeAsync(4 * 2000);
+
+    expect(transport.state).toBe("error");
+    expect(callbacks.onError).toHaveBeenCalledTimes(1);
+    expect(callbacks.onError.mock.calls[0][0].data).toMatchObject({
+      fatal: true,
+    });
+    expect(callbacks.onDisconnected).not.toHaveBeenCalled();
   });
 });

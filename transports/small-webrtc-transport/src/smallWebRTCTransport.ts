@@ -492,6 +492,7 @@ export class SmallWebRTCTransport extends Transport {
     this.state = "disconnecting";
     await this.stop();
     this.state = "disconnected";
+    this._callbacks.onDisconnected?.();
   }
 
   private createPeerConnection(): RTCPeerConnection {
@@ -1073,16 +1074,22 @@ export class SmallWebRTCTransport extends Transport {
     this.reconnectionAttempts = 0;
     this.isReconnecting = false;
     this._lastNegotiationError = null;
-    this._callbacks.onDisconnected?.();
 
     this._candidateQueue = [];
     this._canSendIceCandidates = false;
 
-    if (this._connectFailed) {
-      this._connectFailed(error ?? new TransportStartError());
-    }
+    // A failure ends in disconnect(), as on the other transports: during
+    // connect() the client calls it when connect() rejects (with the error,
+    // and its status / cause), and after it a fatal error makes the client
+    // call it.
+    const connectFailed = this._connectFailed;
     this._connectFailed = null;
     this._connectResolved = null;
+    if (connectFailed) {
+      connectFailed(error ?? new TransportStartError());
+    } else if (error) {
+      this._callbacks.onError?.(RTVIMessage.error(error.message, true));
+    }
   }
 
   getAllMics(): Promise<MediaDeviceInfo[]> {
