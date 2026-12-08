@@ -91,7 +91,7 @@ describe("SmallWebRTCTransport offer-failure handling (issue #173)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  test("a 4xx offer response sets state to 'error' and never fires onConnected", async () => {
+  test("a 4xx offer response sets state to 'error', and fires neither onConnected nor onDisconnected", async () => {
     const fetchMock = vi.fn(
       async () => new Response(null, { status: 429 })
     );
@@ -107,7 +107,8 @@ describe("SmallWebRTCTransport offer-failure handling (issue #173)", () => {
 
     expect(transport.state).toBe("error");
     expect(callbacks.onConnected).not.toHaveBeenCalled();
-    expect(callbacks.onDisconnected).toHaveBeenCalledTimes(1);
+    // The rejection reports it; the client's disconnect() then disconnects.
+    expect(callbacks.onDisconnected).not.toHaveBeenCalled();
   });
 
   test("non-4xx failures still retry, and the final rejection carries the last error as `cause`", async () => {
