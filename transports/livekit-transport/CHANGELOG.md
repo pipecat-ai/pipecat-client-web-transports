@@ -14,9 +14,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Bug Fixes
 
-* **livekit-transport:** match the device contract ([b598d60](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/b598d609476a072404ef7ec0e8ba5365bd37afee))
-* report a device as granted once it recovers from an error ([942ca0c](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/942ca0c7a94e8bb74eedd99347788a085a96abdb))
-* report whether the device is on from isMicEnabled / isCamEnabled ([988a49e](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/988a49e86df2f98c591a44fd460fa07a7ca97ebc))
 * Fixed the device list not being reported again when a blocked mic or camera recovers, or when a device is first picked. The transport now reports it alongside the selected device. ([#297](https://github.com/pipecat-ai/pipecat-client-web-transports/pull/297))
 * `initDevices()` acquires devices by the `enableMic` / `enableCam` flags again, including after a disconnect or a pre-connect `enableMic(false)`, and leaves devices that are already running alone. A toggle made while a device is still being acquired is no longer lost, and two quick `enableMic(true)` calls no longer acquire two tracks. ([5c8680a](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/5c8680aff1b1bd62003915a9d814756dacd4dcc1))
 * `isMicEnabled` / `isCamEnabled` report whether each device is on: the requested state right after a call, `false` when acquisition fails, and the actual track state when a toggle fails. Both start `false` until the first device call. ([5c8680a](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/5c8680aff1b1bd62003915a9d814756dacd4dcc1), [33ae781](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/33ae781b4249223c1a25c8c5cf3073df309248b9))
