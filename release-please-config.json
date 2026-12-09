@@ -15,26 +15,31 @@
     "transports/daily": {
       "component": "daily-transport",
       "package-name": "@pipecat-ai/daily-transport",
+      "release-as": "1.8.0",
       "changelog-path": "CHANGELOG.md"
     },
     "transports/livekit-transport": {
       "component": "livekit-transport",
       "package-name": "@pipecat-ai/livekit-transport",
+      "release-as": "1.2.0",
       "changelog-path": "CHANGELOG.md"
     },
     "transports/moq-transport": {
       "component": "moq-transport",
       "package-name": "@pipecat-ai/moq-transport",
+      "release-as": "0.4.0",
       "changelog-path": "CHANGELOG.md"
     },
     "transports/small-webrtc-transport": {
       "component": "small-webrtc-transport",
       "package-name": "@pipecat-ai/small-webrtc-transport",
+      "release-as": "1.12.0",
       "changelog-path": "CHANGELOG.md"
     },
     "transports/websocket-transport": {
       "component": "websocket-transport",
       "package-name": "@pipecat-ai/websocket-transport",
+      "release-as": "1.9.0",
       "changelog-path": "CHANGELOG.md"
     }
   },
