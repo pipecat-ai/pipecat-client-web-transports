@@ -7,19 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.8.0](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/daily-transport-v1.7.4...daily-transport-v1.8.0) (2026-12-09)
 
+### Changed
+
+* `@pipecat-ai/daily-transport` now requires `@pipecat-ai/client-js` `~1.19.0` as a peer dependency. Upgrade your client to `1.19.x` alongside this release. ([72b50b2](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72b50b2e9869fe4e2ae1ad1ac62482d1aff0944c))
 
 ### Bug Fixes
 
 * **daily-transport:** match the device contract ([553920a](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/553920a1ef27104f6b2461ec982918692b85b862))
-* publish a LiveKit device still being acquired when connect() starts ([a9993a2](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/a9993a2263952a47388c3a077142ee48af078af7))
 * report a device as granted once it recovers from an error ([942ca0c](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/942ca0c7a94e8bb74eedd99347788a085a96abdb))
-* **small-webrtc-transport:** end a failed connection with disconnect(), as the other transports do ([c8dbbcf](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c8dbbcf4f4150a090adb9cac542621c5f2c90fb7))
-* stop Daily and LiveKit waiting forever for the bot's media before client-ready ([a037ab6](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/a037ab6cdf9d05f10c7921355c8377051a40723b))
-
-
-### Miscellaneous Chores
-
-* bump client-js dependencies to latest (1.19.0) and resolve vulnerabilities ([897213d](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/897213d6ee5f9699f4d58595cae3dcb895ea9f4f))
+* Fixed `mediaState` staying `blocked` after the user allows a blocked mic or camera and the app turns it back on with `enableMic(true)` or `enableCam(true)`. The transport now reports the device list and the selected device again once the device starts. ([#297](https://github.com/pipecat-ai/pipecat-client-web-transports/pull/297))
+* `enableMic()` / `enableCam()` work before `initDevices()` or `connect()`: turning a device on starts just that device, and toggles made while daily-js is loading are applied once it has loaded. They no longer change the `startAudioOff` / `startVideoOff` options, so `initDevices()` still applies the `enableMic` / `enableCam` flags. `connect()` joins with the devices in their current state, `initDevices()` leaves already-running devices alone, and `disconnect()` marks both devices off. ([a4633e1](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/a4633e1144ae936f541294e6377646f5b6d072a7))
+* Fixed `connect()` never finishing when the bot joins but never publishes a track. `sendReadyMessage()` now waits at most 20 seconds for the bot's media, then logs a warning and sends `client-ready` anyway. ([#296](https://github.com/pipecat-ai/pipecat-client-web-transports/pull/296))
+* Fixed a disconnect while waiting for the bot's media leaving a listener behind that could mark a later session `ready`. Disconnecting, leaving the meeting or a fatal error now ends the wait without sending `client-ready`. ([#296](https://github.com/pipecat-ai/pipecat-client-web-transports/pull/296))
 
 ## [1.7.4](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/daily-transport-v1.7.3...daily-transport-v1.7.4) (2026-11-26)
 
