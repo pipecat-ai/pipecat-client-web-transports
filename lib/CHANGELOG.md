@@ -2,22 +2,31 @@
 
 ## [0.2.5](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/transport-lib-v0.2.4...transport-lib-v0.2.5) (2026-12-09)
 
+### ⚠ BREAKING CHANGES
+
+* The `DailyMediaManager` constructor no longer takes `onTrackStartedCallback` / `onTrackStoppedCallback`; the remaining parameters are now `(enablePlayer, enableRecording, recorderChunkSize, recorderSampleRate, playerSampleRate)`. Register track listeners with `registerTrackCallbacks()` instead. ([31720fe](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/31720fef89cb34786bf19dbe3d0cfad3a4a53b04))
+
+### Features
+
+* Added `MediaManager.registerTrackCallbacks(onTrackStarted, onTrackStopped)` for a transport to listen for the user's local tracks, alongside the client callbacks. The `LocalTrackType` and `LocalTrackCallback` types and the `isLocalTrackType()` helper are exported with it. ([31720fe](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/31720fef89cb34786bf19dbe3d0cfad3a4a53b04))
+
+### Changed
+
+* `@pipecat-ai/transport-lib` now requires `@pipecat-ai/client-js` `~1.19.0` as a peer dependency. Upgrade your client to `1.19.x` alongside this release. ([72b50b2](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72b50b2e9869fe4e2ae1ad1ac62482d1aff0944c))
 
 ### Bug Fixes
 
 * leave the mic off after a pre-join enableCam() on a transport without a cam ([72168e0](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72168e0ccdbb4da4f67d0eec15679ebe8b3e665b))
-* publish a LiveKit device still being acquired when connect() starts ([a9993a2](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/a9993a2263952a47388c3a077142ee48af078af7))
 * report a device as granted once it recovers from an error ([942ca0c](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/942ca0c7a94e8bb74eedd99347788a085a96abdb))
 * report whether the device is on from isMicEnabled / isCamEnabled ([988a49e](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/988a49e86df2f98c591a44fd460fa07a7ca97ebc))
-* **small-webrtc-transport:** end a failed connection with disconnect(), as the other transports do ([c8dbbcf](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c8dbbcf4f4150a090adb9cac542621c5f2c90fb7))
 * **small-webrtc-transport:** match the device contract ([44c2f6f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/44c2f6f99858bb98b9590cc118f17a1e50ba816c))
 * **transport-lib:** match the device contract in DailyMediaManager ([7b9a391](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/7b9a391d1e26e660cc7d93f3e00ccb96b1707467))
 * **transport-lib:** match the device contract in WavMediaManager ([59f54b0](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/59f54b0317c8fb2fb0da64e89ab9103b79164cb9))
-
-
-### Miscellaneous Chores
-
-* bump client-js dependencies to latest (1.19.0) and resolve vulnerabilities ([897213d](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/897213d6ee5f9699f4d58595cae3dcb895ea9f4f))
+* `DailyMediaManager` and `WavMediaManager` now report a mic or camera that recovers from an error (such as a blocked permission the user has since allowed) through `onMicUpdated` / `onCamUpdated` and the device-list callbacks. `WavMediaManager` also reports the mic through `onMicUpdated` whenever it starts. ([#297](https://github.com/pipecat-ai/pipecat-client-web-transports/pull/297))
+* `DailyMediaManager` no longer needs `initialize()` before `connect()`. `connect()` keeps local media as it is if something already started it, and no longer hangs when the mic is off or blocked. `enableMic()` / `enableCam()` work before local media starts (turning on just that device) and while daily-js is loading, and `disconnect()` marks both devices off. ([0672d9f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/0672d9fc512a819a83a41f524c69a3515f2636eb))
+* `WavMediaManager` only acquires the mic from `initialize()` (following `enableMic`) or `enableMic(true)`; `connect()` no longer grabs the mic when it's disabled. Toggles made while the mic is starting are kept, "Already paused" errors and a stuck disconnect with a blocked mic are fixed, a blocked mic is reported once through `onDeviceError`, and `getAllMics()` no longer triggers a permission prompt. ([b359b7f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/b359b7ffea12d7e3038ef611a327cab63d933156))
+* `WavMediaManager` reports the mic as off from `isMicEnabled` when it fails to start. ([33ae781](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/33ae781b4249223c1a25c8c5cf3073df309248b9))
+* Fixed an unhandled rejection in `WavRecorder` when `end()` ran before `begin()` finished looking up the device. ([b359b7f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/b359b7ffea12d7e3038ef611a327cab63d933156))
 
 ## [0.2.4](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/transport-lib-v0.2.3...transport-lib-v0.2.4) (2026-11-26)
 
