@@ -7,18 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.4.0](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/moq-transport-v0.3.6...moq-transport-v0.4.0) (2026-12-09)
 
+### Changed
+
+* ⚠️ **Behavior change:** `enableCam()` now throws `UnsupportedFeatureError` instead of doing nothing, since MoQ carries no video. ([c43c88f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c43c88fe28edc4cd1169f60f05d6faca0274a274))
+* `@pipecat-ai/moq-transport` now requires `@pipecat-ai/client-js` `~1.19.0` as a peer dependency. Upgrade your client to `1.19.x` alongside this release. ([72b50b2](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72b50b2e9869fe4e2ae1ad1ac62482d1aff0944c))
 
 ### Bug Fixes
 
 * leave the mic off after a pre-join enableCam() on a transport without a cam ([72168e0](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72168e0ccdbb4da4f67d0eec15679ebe8b3e665b))
 * **moq-transport:** match the device contract ([0782f2f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/0782f2fcd3ea355138c7836c7f44442aee4f74b9))
 * report whether the device is on from isMicEnabled / isCamEnabled ([988a49e](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/988a49e86df2f98c591a44fd460fa07a7ca97ebc))
-* **small-webrtc-transport:** end a failed connection with disconnect(), as the other transports do ([c8dbbcf](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c8dbbcf4f4150a090adb9cac542621c5f2c90fb7))
-
-
-### Miscellaneous Chores
-
-* bump client-js dependencies to latest (1.19.0) and resolve vulnerabilities ([897213d](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/897213d6ee5f9699f4d58595cae3dcb895ea9f4f))
+* The mic follows the `enableMic` client option instead of always starting on. `initDevices()` leaves an existing mic alone, `connect()` keeps the mic as it is, and `disconnect()` turns it off and reports the track as stopped. ([c43c88f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c43c88fe28edc4cd1169f60f05d6faca0274a274))
+* The local mic track, selected mic and available mics are now reported through `onTrackStarted` / `onTrackStopped`, `onMicUpdated` and `onAvailableMicsUpdated`, and mic capture failures through `onDeviceError`. `enableMic(true)` retries a mic whose capture failed, and `isMicEnabled` reports `false` while capture is failing. ([c43c88f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c43c88fe28edc4cd1169f60f05d6faca0274a274), [33ae781](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/33ae781b4249223c1a25c8c5cf3073df309248b9))
+* `getAllMics()` works before any device call and never prompts for permission. ([c43c88f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c43c88fe28edc4cd1169f60f05d6faca0274a274))
 
 ## [0.3.6](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/moq-transport-v0.3.5...moq-transport-v0.3.6) (2026-11-26)
 
