@@ -7,17 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.12.0](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/small-webrtc-transport-v1.11.4...small-webrtc-transport-v1.12.0) (2026-12-09)
 
+### Changed
+
+* ⚠️ **Behavior change:** `enableCam()` throws `UnsupportedFeatureError` when the media manager can't capture video, such as `WavMediaManager`. ([31720fe](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/31720fef89cb34786bf19dbe3d0cfad3a4a53b04))
+* `@pipecat-ai/small-webrtc-transport` now requires `@pipecat-ai/client-js` `~1.19.0` as a peer dependency. Upgrade your client to `1.19.x` alongside this release. ([72b50b2](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72b50b2e9869fe4e2ae1ad1ac62482d1aff0944c))
 
 ### Bug Fixes
 
 * leave the mic off after a pre-join enableCam() on a transport without a cam ([72168e0](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72168e0ccdbb4da4f67d0eec15679ebe8b3e665b))
-* **small-webrtc-transport:** end a failed connection with disconnect(), as the other transports do ([c8dbbcf](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c8dbbcf4f4150a090adb9cac542621c5f2c90fb7))
 * **small-webrtc-transport:** match the device contract ([44c2f6f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/44c2f6f99858bb98b9590cc118f17a1e50ba816c))
-
-
-### Miscellaneous Chores
-
-* bump client-js dependencies to latest (1.19.0) and resolve vulnerabilities ([897213d](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/897213d6ee5f9699f4d58595cae3dcb895ea9f4f))
+* Local tracks started after `connect()` (e.g. `enableMic(true)` with the mic started off, a mic switch or an unmute) are now sent to the bot with any media manager, not only the default `DailyMediaManager`. ([31720fe](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/31720fef89cb34786bf19dbe3d0cfad3a4a53b04))
 
 ## [1.11.4](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/small-webrtc-transport-v1.11.3...small-webrtc-transport-v1.11.4) (2026-11-26)
 
