@@ -5,6 +5,21 @@ All notable changes to **Pipecat MoqTransport** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/moq-transport-v0.3.6...moq-transport-v0.4.0) (2026-12-09)
+
+
+### Bug Fixes
+
+* leave the mic off after a pre-join enableCam() on a transport without a cam ([72168e0](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72168e0ccdbb4da4f67d0eec15679ebe8b3e665b))
+* **moq-transport:** match the device contract ([0782f2f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/0782f2fcd3ea355138c7836c7f44442aee4f74b9))
+* report whether the device is on from isMicEnabled / isCamEnabled ([988a49e](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/988a49e86df2f98c591a44fd460fa07a7ca97ebc))
+* **small-webrtc-transport:** end a failed connection with disconnect(), as the other transports do ([c8dbbcf](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c8dbbcf4f4150a090adb9cac542621c5f2c90fb7))
+
+
+### Miscellaneous Chores
+
+* bump client-js dependencies to latest (1.19.0) and resolve vulnerabilities ([897213d](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/897213d6ee5f9699f4d58595cae3dcb895ea9f4f))
+
 ## [0.3.6](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/moq-transport-v0.3.5...moq-transport-v0.3.6) (2026-11-26)
 
 ### Other
