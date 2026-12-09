@@ -5,6 +5,23 @@ All notable changes to **Pipecat LiveKit Transport** will be documented in this 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/livekit-transport-v1.1.4...livekit-transport-v1.2.0) (2026-12-09)
+
+
+### Bug Fixes
+
+* **livekit-transport:** match the device contract ([b598d60](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/b598d609476a072404ef7ec0e8ba5365bd37afee))
+* publish a LiveKit device still being acquired when connect() starts ([a9993a2](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/a9993a2263952a47388c3a077142ee48af078af7))
+* report a device as granted once it recovers from an error ([942ca0c](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/942ca0c7a94e8bb74eedd99347788a085a96abdb))
+* report whether the device is on from isMicEnabled / isCamEnabled ([988a49e](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/988a49e86df2f98c591a44fd460fa07a7ca97ebc))
+* **small-webrtc-transport:** end a failed connection with disconnect(), as the other transports do ([c8dbbcf](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c8dbbcf4f4150a090adb9cac542621c5f2c90fb7))
+* stop Daily and LiveKit waiting forever for the bot's media before client-ready ([a037ab6](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/a037ab6cdf9d05f10c7921355c8377051a40723b))
+
+
+### Miscellaneous Chores
+
+* bump client-js dependencies to latest (1.19.0) and resolve vulnerabilities ([897213d](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/897213d6ee5f9699f4d58595cae3dcb895ea9f4f))
+
 ## [1.1.4](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/livekit-transport-v1.1.3...livekit-transport-v1.1.4) (2026-11-26)
 
 ### Other
