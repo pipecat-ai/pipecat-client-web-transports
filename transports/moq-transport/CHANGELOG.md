@@ -14,9 +14,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Bug Fixes
 
-* leave the mic off after a pre-join enableCam() on a transport without a cam ([72168e0](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72168e0ccdbb4da4f67d0eec15679ebe8b3e665b))
-* **moq-transport:** match the device contract ([0782f2f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/0782f2fcd3ea355138c7836c7f44442aee4f74b9))
-* report whether the device is on from isMicEnabled / isCamEnabled ([988a49e](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/988a49e86df2f98c591a44fd460fa07a7ca97ebc))
 * The mic follows the `enableMic` client option instead of always starting on. `initDevices()` leaves an existing mic alone, `connect()` keeps the mic as it is, and `disconnect()` turns it off and reports the track as stopped. ([c43c88f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c43c88fe28edc4cd1169f60f05d6faca0274a274))
 * The local mic track, selected mic and available mics are now reported through `onTrackStarted` / `onTrackStopped`, `onMicUpdated` and `onAvailableMicsUpdated`, and mic capture failures through `onDeviceError`. `enableMic(true)` retries a mic whose capture failed, and `isMicEnabled` reports `false` while capture is failing. ([c43c88f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c43c88fe28edc4cd1169f60f05d6faca0274a274), [33ae781](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/33ae781b4249223c1a25c8c5cf3073df309248b9))
 * `getAllMics()` works before any device call and never prompts for permission. ([c43c88f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c43c88fe28edc4cd1169f60f05d6faca0274a274))
