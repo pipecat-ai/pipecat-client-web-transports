@@ -7,20 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2.0](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/livekit-transport-v1.1.4...livekit-transport-v1.2.0) (2026-12-09)
 
+### Changed
+
+* `sendReadyMessage()` no longer rejects when the room disconnects while it waits for the bot's media. It now returns without sending `client-ready`, and `PipecatClient` fails `connect()` on the disconnect itself. ([#296](https://github.com/pipecat-ai/pipecat-client-web-transports/pull/296))
+* `@pipecat-ai/livekit-transport` now requires `@pipecat-ai/client-js` `~1.19.0` as a peer dependency. Upgrade your client to `1.19.x` alongside this release. ([72b50b2](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72b50b2e9869fe4e2ae1ad1ac62482d1aff0944c))
 
 ### Bug Fixes
 
 * **livekit-transport:** match the device contract ([b598d60](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/b598d609476a072404ef7ec0e8ba5365bd37afee))
-* publish a LiveKit device still being acquired when connect() starts ([a9993a2](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/a9993a2263952a47388c3a077142ee48af078af7))
 * report a device as granted once it recovers from an error ([942ca0c](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/942ca0c7a94e8bb74eedd99347788a085a96abdb))
 * report whether the device is on from isMicEnabled / isCamEnabled ([988a49e](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/988a49e86df2f98c591a44fd460fa07a7ca97ebc))
-* **small-webrtc-transport:** end a failed connection with disconnect(), as the other transports do ([c8dbbcf](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c8dbbcf4f4150a090adb9cac542621c5f2c90fb7))
-* stop Daily and LiveKit waiting forever for the bot's media before client-ready ([a037ab6](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/a037ab6cdf9d05f10c7921355c8377051a40723b))
-
-
-### Miscellaneous Chores
-
-* bump client-js dependencies to latest (1.19.0) and resolve vulnerabilities ([897213d](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/897213d6ee5f9699f4d58595cae3dcb895ea9f4f))
+* Fixed the device list not being reported again when a blocked mic or camera recovers, or when a device is first picked. The transport now reports it alongside the selected device. ([#297](https://github.com/pipecat-ai/pipecat-client-web-transports/pull/297))
+* `initDevices()` acquires devices by the `enableMic` / `enableCam` flags again, including after a disconnect or a pre-connect `enableMic(false)`, and leaves devices that are already running alone. A toggle made while a device is still being acquired is no longer lost, and two quick `enableMic(true)` calls no longer acquire two tracks. ([5c8680a](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/5c8680aff1b1bd62003915a9d814756dacd4dcc1))
+* `isMicEnabled` / `isCamEnabled` report whether each device is on: the requested state right after a call, `false` when acquisition fails, and the actual track state when a toggle fails. Both start `false` until the first device call. ([5c8680a](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/5c8680aff1b1bd62003915a9d814756dacd4dcc1), [33ae781](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/33ae781b4249223c1a25c8c5cf3073df309248b9))
+* Fixed `connect()` never finishing when the bot joins but never publishes a track. `sendReadyMessage()` now waits at most 20 seconds for the bot's mic or camera track, then logs a warning and sends `client-ready` anyway. ([#296](https://github.com/pipecat-ai/pipecat-client-web-transports/pull/296))
 
 ## [1.1.4](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/livekit-transport-v1.1.3...livekit-transport-v1.1.4) (2026-11-26)
 
