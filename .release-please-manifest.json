@@ -1,6 +1,6 @@
 {
   "lib": "0.2.5",
-  "transports/daily": "1.7.4",
+  "transports/daily": "1.8.0",
   "transports/livekit-transport": "1.1.4",
   "transports/moq-transport": "0.3.6",
   "transports/small-webrtc-transport": "1.11.4",
