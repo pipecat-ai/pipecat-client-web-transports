@@ -3,6 +3,6 @@
   "transports/daily": "1.8.0",
   "transports/livekit-transport": "1.1.4",
   "transports/moq-transport": "0.3.6",
-  "transports/small-webrtc-transport": "1.11.4",
+  "transports/small-webrtc-transport": "1.12.0",
   "transports/websocket-transport": "1.8.4"
 }
