@@ -14,9 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Bug Fixes
 
-* leave the mic off after a pre-join enableCam() on a transport without a cam ([72168e0](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72168e0ccdbb4da4f67d0eec15679ebe8b3e665b))
-* **small-webrtc-transport:** match the device contract ([44c2f6f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/44c2f6f99858bb98b9590cc118f17a1e50ba816c))
-* Local tracks started after `connect()` (e.g. `enableMic(true)` with the mic started off, a mic switch or an unmute) are now sent to the bot with any media manager, not only the default `DailyMediaManager`. ([31720fe](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/31720fef89cb34786bf19dbe3d0cfad3a4a53b04))
+* Local tracks started after `connect()` (e.g. `enableMic(true)` with the mic started off, a mic switch or an unmute) are now sent to the bot with any media manager, not only the default `DailyMediaManager`. ([#279](https://github.com/pipecat-ai/pipecat-client-web-transports/pull/279))
 
 ## [1.11.4](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/small-webrtc-transport-v1.11.3...small-webrtc-transport-v1.11.4) (2026-11-26)
 
