@@ -7,18 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.9.0](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/websocket-transport-v1.8.4...websocket-transport-v1.9.0) (2026-12-09)
 
+### Changed
+
+* `@pipecat-ai/websocket-transport` now requires `@pipecat-ai/client-js` `~1.19.0` as a peer dependency. Upgrade your client to `1.19.x` alongside this release. ([72b50b2](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72b50b2e9869fe4e2ae1ad1ac62482d1aff0944c))
 
 ### Bug Fixes
 
 * leave the mic off after a pre-join enableCam() on a transport without a cam ([72168e0](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72168e0ccdbb4da4f67d0eec15679ebe8b3e665b))
-* **small-webrtc-transport:** end a failed connection with disconnect(), as the other transports do ([c8dbbcf](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c8dbbcf4f4150a090adb9cac542621c5f2c90fb7))
 * **small-webrtc-transport:** match the device contract ([44c2f6f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/44c2f6f99858bb98b9590cc118f17a1e50ba816c))
 * **websocket-transport:** match the device contract ([5e0176a](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/5e0176a926f597b20dafe8669e64d7eb247d6b6f))
-
-
-### Miscellaneous Chores
-
-* bump client-js dependencies to latest (1.19.0) and resolve vulnerabilities ([897213d](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/897213d6ee5f9699f4d58595cae3dcb895ea9f4f))
+* `WebSocketTransport` carries no video, so it never turns on the camera, whatever `enableCam` is set to. ([b0475f6](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/b0475f6f0562b621790888b3f6011458166fff52))
 
 ## [1.8.4](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/websocket-transport-v1.8.3...websocket-transport-v1.8.4) (2026-11-26)
 
