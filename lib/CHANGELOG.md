@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.5](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/transport-lib-v0.2.4...transport-lib-v0.2.5) (2026-12-09)
+
+
+### Bug Fixes
+
+* leave the mic off after a pre-join enableCam() on a transport without a cam ([72168e0](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/72168e0ccdbb4da4f67d0eec15679ebe8b3e665b))
+* publish a LiveKit device still being acquired when connect() starts ([a9993a2](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/a9993a2263952a47388c3a077142ee48af078af7))
+* report a device as granted once it recovers from an error ([942ca0c](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/942ca0c7a94e8bb74eedd99347788a085a96abdb))
+* report whether the device is on from isMicEnabled / isCamEnabled ([988a49e](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/988a49e86df2f98c591a44fd460fa07a7ca97ebc))
+* **small-webrtc-transport:** end a failed connection with disconnect(), as the other transports do ([c8dbbcf](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/c8dbbcf4f4150a090adb9cac542621c5f2c90fb7))
+* **small-webrtc-transport:** match the device contract ([44c2f6f](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/44c2f6f99858bb98b9590cc118f17a1e50ba816c))
+* **transport-lib:** match the device contract in DailyMediaManager ([7b9a391](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/7b9a391d1e26e660cc7d93f3e00ccb96b1707467))
+* **transport-lib:** match the device contract in WavMediaManager ([59f54b0](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/59f54b0317c8fb2fb0da64e89ab9103b79164cb9))
+
+
+### Miscellaneous Chores
+
+* bump client-js dependencies to latest (1.19.0) and resolve vulnerabilities ([897213d](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/897213d6ee5f9699f4d58595cae3dcb895ea9f4f))
+
 ## [0.2.4](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/transport-lib-v0.2.3...transport-lib-v0.2.4) (2026-11-26)
 
 ### Other

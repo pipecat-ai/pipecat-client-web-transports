@@ -1,5 +1,5 @@
 {
-  "lib": "0.2.4",
+  "lib": "0.2.5",
   "transports/daily": "1.7.4",
   "transports/livekit-transport": "1.1.4",
   "transports/moq-transport": "0.3.6",
