@@ -7,21 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.9.0](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/daily-transport-v1.8.0...daily-transport-v1.9.0) (2026-12-18)
 
-
 ### Features
 
-* log the Pipecat client library and version in Daily's call logs ([1358c92](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/1358c92d77e7dd0ca33214b3757cf28638470e59))
+* `DailyTransport` now reports the Pipecat client library and version to Daily when joining, so they show up in Daily's call logs. They're sent as `pipecat_library` and `pipecat_library_version` in Daily's `aboutClient` join option and merged with any `aboutClient` your app already passes in its Daily options. This needs a `@pipecat-ai/client-js` release that sets `Transport.aboutClient` ([pipecat-client-web#317](https://github.com/pipecat-ai/pipecat-client-web/pull/317)); with older versions nothing extra is sent. ([43eab1b](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/43eab1bef0523ec2f32485a50ebd2081500c34a2))
 
+### Changed
 
-### Bug Fixes
+* `@pipecat-ai/daily-transport` now requires `@pipecat-ai/client-js` `~1.20.0` as a peer dependency (previously `~1.19.0`). Upgrade `@pipecat-ai/client-js` to `1.20.x` alongside this release. ([e024957](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/e0249577e6ae1e01b36f77070c22e959713c49bf))
 
-* reject an app aboutClient with more than the 8 entries Daily leaves it ([aa6edd5](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/aa6edd5d80fa6b761ea4d3c9c529c000644327ed))
+### Other
 
-
-### Miscellaneous Chores
-
-* Bump client-js dependency to latest 1.20.0 ([f122ff5](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/f122ff54b096bb74023a5c47a75c21640b4fff7d))
-* **deps:** bump daily-js to 0.96.0 and apply npm audit fixes ([6a0c9d0](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/6a0c9d0c175f0534f0210b0582428cbb6dc79039))
+* Bumped the `@daily-co/daily-js` dependency to `^0.96.0`. If your app also depends on `@daily-co/daily-js` directly, upgrade it to 0.96.x so only one copy is installed. ([e486471](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/e486471b0a0dd3d1b336325e6d53731edd41947a))
 
 ## [1.8.0](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/daily-transport-v1.7.4...daily-transport-v1.8.0) (2026-12-09)
 
