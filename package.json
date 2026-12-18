@@ -31,7 +31,7 @@
     "typescript": "^5.5.4"
   },
   "peerDependencies": {
-    "@daily-co/daily-js": "^0.94.0",
+    "@daily-co/daily-js": "^0.96.0",
     "@pipecat-ai/client-js": "^1.19.0"
   },
   "@parcel/resolver-default": {
