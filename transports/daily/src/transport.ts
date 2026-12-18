@@ -634,9 +634,11 @@ export class DailyTransport extends Transport {
       // enableMic() / enableCam() or disconnect() left. (PipecatClient runs
       // initDevices() first when it wants the flags applied, so this matters
       // when it's keeping the devices as they are.)
+      const aboutClient = this._dailyAboutClient();
       await this._daily
         .join({
           ...this._dailyFactoryOptions,
+          ...(aboutClient && { aboutClient }),
           startAudioOff: !this._micEnabled,
           startVideoOff: !this._camEnabled,
         })
@@ -663,6 +665,31 @@ export class DailyTransport extends Transport {
     this.state = "connected";
 
     this._callbacks.onConnected?.();
+  }
+
+  /**
+   * The Pipecat client library and version for Daily's call logs, alongside
+   * any aboutClient the app passed in its Daily options. Daily's aboutClient
+   * is a flat map of strings, so Pipecat's entries are namespaced with a
+   * `pipecat_` prefix rather than nested, leaving the app's keys as they are.
+   * Only the library fields: the platform details already show up in Daily's
+   * logs.
+   */
+  private _dailyAboutClient(): Record<string, string> | undefined {
+    // `aboutClient` is undefined with a client-js that doesn't set it.
+    const about = this.aboutClient;
+    const fromPipecat: Record<string, string> = {};
+    if (about?.library) {
+      fromPipecat.pipecat_library = about.library.slice(0, 256);
+    }
+    if (about?.library_version) {
+      fromPipecat.pipecat_library_version = about.library_version.slice(0, 256);
+    }
+    const merged = {
+      ...this._dailyFactoryOptions.aboutClient,
+      ...fromPipecat,
+    };
+    return Object.keys(merged).length ? merged : undefined;
   }
 
   async sendReadyMessage(): Promise<void> {
