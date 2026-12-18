@@ -2,7 +2,7 @@
   "lib": "0.2.6",
   "transports/daily": "1.9.0",
   "transports/livekit-transport": "1.2.1",
-  "transports/moq-transport": "0.4.0",
+  "transports/moq-transport": "0.4.1",
   "transports/small-webrtc-transport": "1.12.1",
   "transports/websocket-transport": "1.9.0"
 }

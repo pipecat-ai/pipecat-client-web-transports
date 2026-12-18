@@ -5,6 +5,13 @@ All notable changes to **Pipecat MoqTransport** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/moq-transport-v0.4.0...moq-transport-v0.4.1) (2026-12-18)
+
+
+### Miscellaneous Chores
+
+* Bump client-js dependency to latest 1.20.0 ([f122ff5](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/f122ff54b096bb74023a5c47a75c21640b4fff7d))
+
 ## [0.4.0](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/moq-transport-v0.3.6...moq-transport-v0.4.0) (2026-12-09)
 
 ### Changed
