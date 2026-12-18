@@ -212,3 +212,60 @@ describe("DailyTransport.mediaSupport", () => {
     });
   });
 });
+
+describe("DailyTransport aboutClient", () => {
+  const entries = (n: number) =>
+    Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [`key_${i}`, `value_${i}`])
+    );
+
+  beforeEach(() => {
+    currentFakeDaily = createFakeDailyCallObject();
+  });
+
+  test("joins with the app's entries plus the Pipecat library and version", async () => {
+    const fakeDaily = currentFakeDaily!;
+    const transport = new DailyTransport({ aboutClient: entries(8) });
+    transport.aboutClient = {
+      library: "@pipecat-ai/client-react",
+      library_version: "1.2.3",
+      platform: "macOS",
+    };
+
+    await transport.connect({ url: "https://example.daily.co/room" });
+
+    expect(fakeDaily.join.mock.calls[0][0].aboutClient).toEqual({
+      ...entries(8),
+      pipecat_library: "@pipecat-ai/client-react",
+      pipecat_library_version: "1.2.3",
+    });
+  });
+
+  test("throws at construction when the app passes more than 8 entries", () => {
+    expect(() => new DailyTransport({ aboutClient: entries(9) })).toThrow(
+      /up to 8 entries/
+    );
+  });
+
+  test("rejects connect() when its params carry more than 8 entries", async () => {
+    const fakeDaily = currentFakeDaily!;
+    const transport = new DailyTransport();
+
+    // Transport.connect() throws synchronously on invalid params;
+    // PipecatClient awaits it, so the app sees a rejection either way.
+    await expect(
+      (async () =>
+        transport.connect({
+          url: "https://example.daily.co/room",
+          aboutClient: entries(9),
+        }))()
+    ).rejects.toThrow(/up to 8 entries/);
+    expect(fakeDaily.join).not.toHaveBeenCalled();
+  });
+
+  test("throws on a key Daily wouldn't accept", () => {
+    expect(
+      () => new DailyTransport({ aboutClient: { "Bad Key": "value" } })
+    ).toThrow(/up to 8 entries/);
+  });
+});

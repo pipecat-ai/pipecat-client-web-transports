@@ -117,6 +117,36 @@ class DailyCallWrapper {
   }
 }
 
+// Daily allows 10 aboutClient entries, and the transport adds 2 of its own
+// (pipecat_library and pipecat_library_version), leaving 8 for the app.
+const MAX_APP_ABOUT_CLIENT_ENTRIES = 8;
+const ABOUT_CLIENT_KEY = /^[a-z0-9_-]{1,64}$/;
+
+/**
+ * Throws if the app's aboutClient doesn't fit in what Daily accepts once the
+ * transport's own entries are added. Daily would reject it at join() with a
+ * message that says 10 entries; this says how many the app actually has.
+ */
+function validateAppAboutClient(about: unknown): void {
+  if (about === undefined) return;
+  const valid =
+    about !== null &&
+    typeof about === "object" &&
+    !Array.isArray(about) &&
+    Object.keys(about).length <= MAX_APP_ABOUT_CLIENT_ENTRIES &&
+    Object.entries(about).every(
+      ([key, value]) =>
+        ABOUT_CLIENT_KEY.test(key) &&
+        typeof value === "string" &&
+        value.length <= 256
+    );
+  if (!valid) {
+    throw new RTVIError(
+      `aboutClient must be an object with up to ${MAX_APP_ABOUT_CLIENT_ENTRIES} entries (Daily allows 10, and the Daily transport uses 2 for the Pipecat library and version); keys must be strings made up of characters (a-z, 0-9, _, -) and a max length of 64; values must be strings with a max length of 256`
+    );
+  }
+}
+
 export class DailyTransport extends Transport {
   // override type of _callbacks to include Daily specific callbacks
   declare protected _callbacks: DailyEventCallbacks;
@@ -162,6 +192,7 @@ export class DailyTransport extends Transport {
     this._callbacks = {} as DailyEventCallbacks;
 
     const { bufferLocalAudioUntilBotReady, ...dailyOpts } = opts;
+    validateAppAboutClient(dailyOpts.aboutClient);
     this._dailyFactoryOptions = dailyOpts;
     // Enable device preference cookies by default
     if (
@@ -610,6 +641,7 @@ export class DailyTransport extends Transport {
       // Daily doesn't like token being in the map and undefined or null
       delete tmpParams.token;
     }
+    validateAppAboutClient(tmpParams.aboutClient);
     return tmpParams as DailyCallOptions;
   }
 
