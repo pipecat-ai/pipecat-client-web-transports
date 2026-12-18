@@ -2,11 +2,13 @@
 
 ## [0.2.6](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/transport-lib-v0.2.5...transport-lib-v0.2.6) (2026-12-18)
 
+### Changed
 
-### Miscellaneous Chores
+* `@pipecat-ai/transport-lib` now requires `@pipecat-ai/client-js` `~1.20.0` as a peer dependency (previously `~1.19.0`). Upgrade `@pipecat-ai/client-js` to `1.20.x` alongside this release. ([e024957](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/e0249577e6ae1e01b36f77070c22e959713c49bf))
 
-* Bump client-js dependency to latest 1.20.0 ([f122ff5](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/f122ff54b096bb74023a5c47a75c21640b4fff7d))
-* **deps:** bump daily-js to 0.96.0 and apply npm audit fixes ([6a0c9d0](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/6a0c9d0c175f0534f0210b0582428cbb6dc79039))
+### Other
+
+* Bumped the `@daily-co/daily-js` dependency to `^0.96.0`. ([e486471](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/e486471b0a0dd3d1b336325e6d53731edd41947a))
 
 ## [0.2.5](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/transport-lib-v0.2.4...transport-lib-v0.2.5) (2026-12-09)
 
