@@ -7,10 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.4.1](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/moq-transport-v0.4.0...moq-transport-v0.4.1) (2026-12-18)
 
+### Changed
 
-### Miscellaneous Chores
-
-* Bump client-js dependency to latest 1.20.0 ([f122ff5](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/f122ff54b096bb74023a5c47a75c21640b4fff7d))
+* `@pipecat-ai/moq-transport` now requires `@pipecat-ai/client-js` `~1.20.0` as a peer dependency (previously `~1.19.0`). Upgrade `@pipecat-ai/client-js` to `1.20.x` alongside this release. ([e024957](https://github.com/pipecat-ai/pipecat-client-web-transports/commit/e0249577e6ae1e01b36f77070c22e959713c49bf))
 
 ## [0.4.0](https://github.com/pipecat-ai/pipecat-client-web-transports/compare/moq-transport-v0.3.6...moq-transport-v0.4.0) (2026-12-09)
 
